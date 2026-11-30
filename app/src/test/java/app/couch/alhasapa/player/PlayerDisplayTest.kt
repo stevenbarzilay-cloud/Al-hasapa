@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.couch.alhasapa.BuildConfig
 import app.couch.alhasapa.CouchApp
+import app.couch.alhasapa.R
 import app.couch.alhasapa.data.CouchState
 import app.couch.alhasapa.display.ScaledFrame
 import app.couch.alhasapa.display.UiSize
@@ -182,6 +183,9 @@ class PlayerDisplayTest {
     @Test
     fun theStripHasZoomButtonsThatKeepWhatTheySetForThatSite() {
         launch("wordle")
+        // On a TV the zoom is in the dock's "תצוגה" group (2.2): opened first.
+        val group = rule.onAllNodes(hasContentDescription(context.getString(R.string.dock_display_desc)))
+        if (group.fetchSemanticsNodes().isNotEmpty()) { group.onFirst().performClick(); rule.waitForIdle() }
         rule.onNode(hasContentDescription("להגדיל")).performClick()
         rule.onNode(hasContentDescription("להגדיל")).performClick()
         rule.waitForIdle()

@@ -78,9 +78,13 @@ class TvScreensTest {
     private fun key(a: PlayerActivity, code: Int, action: Int = KeyEvent.ACTION_DOWN) = a.window.callback.dispatchKeyEvent(KeyEvent(0, 0, action, code, 0))
     private fun press(code: Int) { scenario!!.onActivity { a -> key(a, code); key(a, code, KeyEvent.ACTION_UP) }; rule.waitForIdle() }
 
+    /** In a game the paw and the keyboard are in the dock's "שליטה" group (2.2), one press away. */
+    private fun openControls() { rule.onNode(hasContentDescription("שליטה: עכבר, שלט, מקלדת וסמן")).performClick(); rule.waitForIdle() }
+
     @Test
     fun aTelevisionAlwaysHasTheDockWithThePawSwitchAndTheKeyboardButton() {
         launch()
+        openControls()
         rule.onNode(hasContentDescription("להפעיל כפה (עכבר)")).assertIsDisplayed()
         rule.onNode(hasContentDescription("פתיחת מקלדת")).assertIsDisplayed()
     }
@@ -88,6 +92,7 @@ class TvScreensTest {
     @Test
     fun thePawSwitchSaysClearlyWhichModeIsOn() {
         launch()
+        openControls()
         rule.onNode(hasContentDescription("להפעיל כפה (עכבר)")).performClick(); rule.waitForIdle()
         rule.onNode(hasContentDescription("כפה פועלת. לחיצה על הכפה חוזרת לניווט בין כפתורים")).assertIsDisplayed()
         rule.onNodeWithText("מצב כפה: החצים מזיזים את הכפה · OK לחיצה · OK ארוך לגרירה").assertIsDisplayed()
@@ -99,6 +104,7 @@ class TvScreensTest {
     @Test
     fun theKeyboardButtonSlidesTheKeyboardUpAndBackClosesIt() {
         launch()
+        openControls()
         rule.onNode(hasContentDescription("פתיחת מקלדת")).performClick(); rule.waitForIdle()
         rule.onNode(hasContentDescription("q")).assertIsDisplayed()
         rule.onNode(hasContentDescription("סגירת מקלדת")).assertIsDisplayed()
