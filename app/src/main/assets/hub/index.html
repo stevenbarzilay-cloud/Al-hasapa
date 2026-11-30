@@ -243,6 +243,9 @@ img{max-width:100%;height:auto;display:block}
 .lib-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:26px 0 8px;border-bottom:1px solid var(--line-2);scroll-margin-top:10px}
 .lib-head h2{margin:0;font-size:1.3em;font-weight:700}
 .lib-head .help{margin-inline-end:auto}
+.libq{flex:1 1 100%;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line-2);background:var(--card);font:inherit;color:var(--ink)}
+.libq::placeholder{color:var(--ink-2)}
+.libq:focus{outline:2px solid var(--red);outline-offset:1px}
 .filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
 .filters::-webkit-scrollbar{display:none}
 .f{flex:none;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);font-weight:500;font-size:.85em;color:var(--ink-2)}
@@ -284,6 +287,10 @@ img{max-width:100%;height:auto;display:block}
 @keyframes hop{0%{transform:translateY(0)}40%{transform:translateY(-6px)}100%{transform:translateY(0)}}
 .both{display:inline-flex;align-items:center}
 .both .pc:last-child{margin-inline-start:-5px}
+.nm b .cfg{display:inline-grid;place-items:center;width:28px;height:28px;margin-inline-start:4px;vertical-align:middle;border-radius:50%;color:var(--ink-2);opacity:.75}
+.nm b .cfg:hover,.nm b .cfg:focus-visible{opacity:1;background:var(--tint);color:var(--ink)}
+.nm b .lvl{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:var(--tint);color:var(--ink-2);font-size:.72em;font-weight:600;vertical-align:middle}
+.lvls{margin:4px 0 2px}
 .rm{position:absolute;top:50%;inset-inline-start:-36px;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;color:var(--ink-2);opacity:0;display:grid;place-items:center}
 .row:hover .rm,.rm:focus-visible{opacity:1}
 .rm:hover{background:var(--tint);color:var(--ink)}
@@ -675,8 +682,24 @@ const IMG={
 /* ================= scoring =================
    Together games: one pasted result → couch points for the pair (2 for playing + up to 10 for the result).
    "מי פיצח?" is credit, not a win.  LinkedIn: each pastes their own result, the better one wins the duel. */
+const GEAR=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg>`;
 const isDuel=g=>g.s==="li";
-const metricOf=g=>g.metric||"none";
+/* 2.1: a site's games may be the phone's only (LinkedIn's, each on our own phone): on a TV they are left out of the lists. */
+const here=g=>!(document.documentElement.classList.contains("tv")&&SITES[g.s]&&SITES[g.s].tv===false);
+const metricOf=g=>(state.metrics&&state.metrics[g.id])||g.metric||"none";
+/* Difficulty (2.1): a level for each game, from the evening it was set on ([[day,level],...] in state.levels); its points times 1, 1.5 or 2.
+   Evenings before a change keep the points they had. The same as Scoring.levelOn / weighed in the app. */
+const LEVEL_W=[1,1.5,2], LEVEL_NAMES=["קל","בינוני","קשה"];
+function levelOn(id,day){const a=state.levels&&state.levels[id]; if(!Array.isArray(a)) return 1; let at="",lv=1;
+  for(const p of a){ if(!Array.isArray(p)||typeof p[0]!=="string"||!p[0]) continue; if(day&&p[0]>day) continue; if(p[0]<at) continue; at=p[0]; lv=Math.min(3,Math.max(1,((+p[1])|0)||1))}
+  return lv}
+const weighed=(pts,lv)=>lv<=1?pts:Math.round(pts*LEVEL_W[lv-1]);
+/* A level from this evening on: what was set for the evenings before stays as it was. */
+function setLevel(id,level){state.levels=state.levels||{}; const t=TODAY();
+  const a=(state.levels[id]||[]).filter(p=>Array.isArray(p)&&typeof p[0]==="string"&&p[0]<t).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);
+  const before=a.length?Math.min(3,Math.max(1,((+a[a.length-1][1])|0)||1)):1;
+  if(level!==before) a.push([t,level]);
+  if(a.length) state.levels[id]=a; else delete state.levels[id]}
 const KIND_LABEL={guesses:"ניסיונות",mistakes:"טעויות",hints:"רמזים",time:"זמן",words:"מילים",score:"נקודות",none:"תוצאה"};
 const scoreNum=s=>parseFloat(String(s).replace(/,/g,""));
 const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")};
@@ -706,6 +729,9 @@ function parseResult(text,kind){
   if(kind==="score"){
     for(const m of t.matchAll(/(?<![A-Za-z0-9_])(\d[\d,]*(?:\.\d+)?)\s*\/\s*(\d[\d,]*(?:\.\d+)?)/g)){const a=scoreNum(m[1]),b=scoreNum(m[2]); if(b>0&&a<=b) return {v:a,max:Math.ceil(b),fail:false}}
     const p=t.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:points?|pts|נקודות|נק׳|correct|נכונות|נכונים)/i); if(p) return {v:scoreNum(p[1]),fail:false};
+    /* 2.1: a score said before its number ("Score: 4,350"), or a number in thousands with its commas, not a puzzle's "#1,045" (Noillirk). */
+    const l=t.match(/(?:score|total|ניקוד|סה"כ|סה״כ|סך הכול)\s*[:：]?\s*(\d[\d,]*(?:\.\d+)?)(?![\d,.]|\s*\/)/i); if(l) return {v:scoreNum(l[1]),fail:false};
+    const th=[...t.matchAll(/(?<![#\d,.A-Za-z])(\d{1,3}(?:,\d{3})+)(?![\d,]|\.\d)/g)].map(m=>scoreNum(m[1])); if(th.length) return {v:Math.max(...th),fail:false};
     return null;
   }
   return null;
@@ -723,14 +749,16 @@ function resultPts(id,r,dayKey){
   if(r.kind==="score"){if(r.max) return Math.min(10,Math.max(1,Math.round(10*r.v/r.max))); const b=bestScore(id,dayKey); return b===null||r.v>=b?10:r.v>=b*0.8?7:5}
   return 5;
 }
-function entryPts(id,e,dayKey){if(!e||e.d) return 0; return 2+resultPts(id,e.r,dayKey)}
+function entryPts(id,e,dayKey){if(!e||e.d) return 0; return weighed(2+resultPts(id,e.r,dayKey),levelOn(id,dayKey))}
 function dayPts(k){let s=0;const d=state.log[k]||{};for(const id in d) s+=entryPts(id,d[id],k);return s}
 function duelWinner(e,kind){
   const a=e&&e.d&&e.d.a, b=e&&e.d&&e.d.b; if(!a||!b) return null;
   const sc=x=>x.fail?Infinity:x.v;
   if(sc(a)===sc(b)) return "t"; return sc(a)<sc(b)?"a":"b";
 }
-const fmtVal=(kind,r)=>!r?"":r.fail?"לא נפתר":kind==="time"?fmtT(r.v):kind==="guesses"||(kind==="score"&&r.max)?(r.v+(r.max?"/"+r.max:"")):r.v+" "+KIND_LABEL[kind];
+/* A score in thousands keeps its commas (2.1: Noillirk's "4,350"); everything else as the prototype printed it. */
+const fmtNum=(kind,v)=>kind==="score"&&Number.isInteger(v)&&Math.abs(v)>=1000?v.toLocaleString("en-US"):v;
+const fmtVal=(kind,r)=>!r?"":r.fail?"לא נפתר":kind==="time"?fmtT(r.v):kind==="guesses"||(kind==="score"&&r.max)?(fmtNum(kind,r.v)+(r.max?"/"+fmtNum(kind,r.max):"")):fmtNum(kind,r.v)+" "+KIND_LABEL[kind];
 
 /* ================= helpers ================= */
 /* The others (1.10): someone who comes often, or a guest of this evening; their colour marks them and nothing else. */
@@ -795,7 +823,7 @@ function openReveal(id){
   render();
 }
 let featOffset=0;
-function featured(){const pool=GAMES.filter(g=>inLib(g)&&!isDuel(g)&&!playedOn(g.id,TODAY()));return pool.length?pool[(hash(TODAY())+featOffset)%pool.length]:null}
+function featured(){const pool=GAMES.filter(g=>here(g)&&inLib(g)&&!isDuel(g)&&!playedOn(g.id,TODAY()));return pool.length?pool[(hash(TODAY())+featOffset)%pool.length]:null}
 const DEFAULT_NOTES=["החתול כבר תפס את הכרית האמצעית.","עוד אחד ונלך לישון. בטח.","פה תגור הבדיחה הפרטית שלכם."];
 function noteOfDay(){const j=(state.jokes||[]).filter(Boolean);const src=j.length?j:DEFAULT_NOTES;return src[(hash(TODAY())+3)%src.length]}
 const pickLine=a=>a[Math.floor(Math.random()*a.length)];
@@ -861,14 +889,14 @@ function rowHTML(g){
   return `<li class="row ${done?"done":""} ${duel?"is-duel":""}" data-id="${g.id}">
     <button class="rm" data-act="remove" aria-label="להוריד את ${esc(g.n)} מהספה" title="להוריד מהספה"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     <span class="sym" title="${esc(g.k)}">${sym(g.k)}</span>
-    <span class="nm"><b>${esc(g.n)}</b><span>${esc(g.d)}</span></span>
+    <span class="nm"><b>${esc(g.n)}${!duel&&levelOn(g.id,t)>1?`<span class="lvl">${LEVEL_NAMES[levelOn(g.id,t)-1]} ×${LEVEL_W[levelOn(g.id,t)-1]}</span>`:""}<button class="cfg" type="button" data-act="gamecfg" aria-label="הגדרות המשחק ${esc(g.n)}" title="הגדרות המשחק">${GEAR}</button></b><span>${esc(g.d)}</span></span>
     <span class="extra">${extra}</span>
     ${tick}
     <button class="btn primary sm play" type="button" data-play="${g.id}">${done&&!duel?"שוב":"לשחק"}</button>
   </li>`;
 }
 function renderHome(){
-  const lib=GAMES.filter(inLib), t=TODAY(), done=lib.filter(g=>playedOn(g.id,t)).length, f=featured(), streak=togetherStreak(), pts=dayPts(t);
+  const lib=GAMES.filter(g=>here(g)&&inLib(g)), t=TODAY(), done=lib.filter(g=>playedOn(g.id,t)).length, f=featured(), streak=togetherStreak(), pts=dayPts(t);
   const feat=f?`<article class="feat" data-id="${f.id}">
       <span class="stamp">המלצת הערב</span>
       <span class="sym">${sym(f.k)}</span>
@@ -889,27 +917,50 @@ function renderHome(){
         <a class="to-lib" href="#lib">לכל הספרייה ↓</a>
       </div></div>`;
   const kinds=KINDS.filter(k=>lib.some(g=>g.k===k));
+  const chips=[["all","הכול"],["left","עוד לא"],...kinds.map(k=>[k,k])];
+  document.getElementById("v-home").innerHTML=`${soloNews()}<div class="tonight">${feat}${side}</div>
+    <div class="lib-head" id="lib"><h2>הספרייה</h2><span class="help">${lib.length} משחקים</span><button class="tbtn" type="button" data-act="accounts">החשבונות</button><button class="tbtn" type="button" data-act="urls">הקישורים שלנו</button>
+      <input id="libq" class="libq" type="search" enterkeyhint="search" placeholder="חיפוש משחק" aria-label="חיפוש משחק בספרייה ובמאגר" autocomplete="off" spellcheck="false" value="${esc(libQuery)}">
+      <div class="filters" role="group" aria-label="סינון לפי סוג">${chips.map(([v,l])=>`<button class="f" data-filter="${esc(v)}" aria-pressed="${filter===v}">${esc(l)}</button>`).join("")}</div></div>
+    <div id="libList">${libListHTML(lib,t)}</div>`;
+  // Searching (2.1) redraws the list only: the field keeps its place, its letters and the keyboard.
+  document.getElementById("libq").addEventListener("input",e=>{libQuery=e.target.value; document.getElementById("libList").innerHTML=libListHTML(GAMES.filter(g=>here(g)&&inLib(g)),TODAY())});
+}
+/* Search (2.1): a game's name, its words, its kind and its site, without case, accents or niqqud. */
+let libQuery="";
+const fold=s=>String(s||"").toLowerCase().normalize("NFKD").replace(/[\u0591-\u05C7\u0300-\u036f]/g,"");
+const finds=(g,q)=>!q||fold([g.n,g.d,g.k,SITES[g.s]?SITES[g.s].name:""].join(" ")).includes(q);
+/* The library as the filter and the search have it; with a search, the catalogue's other games it finds too, one press from the shelf. */
+function libListHTML(lib,t){
+  const q=fold(libQuery.trim());
   let list=lib;
   if(filter==="left") list=lib.filter(g=>!playedOn(g.id,t)); else if(filter!=="all") list=lib.filter(g=>g.k===filter);
-  const chips=[["all","הכול"],["left","עוד לא"],...kinds.map(k=>[k,k])];
+  if(q) list=list.filter(g=>finds(g,q));
   let groups="";
   for(const s of [...new Set(GAMES.map(g=>g.s))]){
     const gs=list.filter(g=>g.s===s); if(!gs.length) continue;
     const note=s==="li"?`<em>כל אחד משחק לבד ומדביק תוצאה</em>`:"";
     groups+=`<div class="group ${s==="li"?"duel-group":""}"><h3><span>${esc(SITES[s].name)} ${note}</span><span>${gs.filter(g=>playedOn(g.id,t)).length}/${gs.length}</span></h3><ul class="rows">${gs.map(rowHTML).join("")}</ul></div>`;
   }
+  const rest=q?GAMES.filter(g=>here(g)&&!inLib(g)&&(filter==="all"||filter==="left"||g.k===filter)&&finds(g,q)):[];
+  if(rest.length) groups+=`<div class="group more-found"><h3><span>עוד במאגר</span><span>${rest.length}</span></h3><ul class="rows">${rest.map(foundRowHTML).join("")}</ul></div>`;
   const leftN=lib.filter(g=>!playedOn(g.id,t)).length;
-  const coda=`<div class="coda">${IMG.cats}<b>${!groups?(filter==="left"?"אין מה להשלים הערב.":"אין פה כלום בסינון הזה."):(leftN?`זו כל הספרייה. נשארו ${leftN} להערב.`:"שיחקנו הכול. החתולים מאשרים.")}</b><span class="help">${!groups&&filter!=="left"?"נסו סינון אחר.":"מה שלא שיחקנו מחכה למחר."}</span></div>`;
-  document.getElementById("v-home").innerHTML=`${soloNews()}<div class="tonight">${feat}${side}</div>
-    <div class="lib-head" id="lib"><h2>הספרייה</h2><span class="help">${lib.length} משחקים</span><button class="tbtn" type="button" data-act="accounts">החשבונות</button><button class="tbtn" type="button" data-act="urls">הקישורים שלנו</button>
-      <div class="filters" role="group" aria-label="סינון">${chips.map(([v,l])=>`<button class="f" data-filter="${esc(v)}" aria-pressed="${filter===v}">${esc(l)}</button>`).join("")}</div></div>
-    <div class="groups">${groups}</div>${coda}`;
+  const coda=q&&!groups?`<div class="coda">${IMG.cats}<b>לא מצאנו משחק כזה.</b><span class="help">נסו מילה אחרת, או "הכול" בסינון.</span></div>`
+    :`<div class="coda">${IMG.cats}<b>${!groups?(filter==="left"?"אין מה להשלים הערב.":"אין פה כלום בסינון הזה."):(leftN?`זו כל הספרייה. נשארו ${leftN} להערב.`:"שיחקנו הכול. החתולים מאשרים.")}</b><span class="help">${!groups&&filter!=="left"?"נסו סינון אחר.":"מה שלא שיחקנו מחכה למחר."}</span></div>`;
+  return `<div class="groups">${groups}</div>${coda}`;
 }
+/* A game the search found that is not on our shelf: to play now, or to put on the shelf. */
+function foundRowHTML(g){return `<li class="row" data-id="${g.id}">
+    <span class="sym" title="${esc(g.k)}">${sym(g.k)}</span>
+    <span class="nm"><b>${esc(g.n)}</b><span>${esc(g.d)}</span></span>
+    <span class="extra"><button class="chip add" type="button" data-act="yes">+ לספה</button></span>
+    <button class="btn primary sm play" type="button" data-play="${g.id}">לשחק</button>
+  </li>`}
 
 /* ================= under the cushions ================= */
 /* The suggestions, one at a time: the ones picked by hand first (by their "pick"), then the rest as the catalogue has them, then the ones put off. */
-function queue(){const fresh=GAMES.filter(g=>!inLib(g)&&!state.prefs[g.id]);const at=g=>g.pick>0?g.pick:1e9;
-  return fresh.map((g,i)=>[g,i]).sort((a,b)=>at(a[0])-at(b[0])||a[1]-b[1]).map(x=>x[0]).concat(GAMES.filter(g=>state.prefs[g.id]==="later"))}
+function queue(){const fresh=GAMES.filter(g=>here(g)&&!inLib(g)&&!state.prefs[g.id]);const at=g=>g.pick>0?g.pick:1e9;
+  return fresh.map((g,i)=>[g,i]).sort((a,b)=>at(a[0])-at(b[0])||a[1]-b[1]).map(x=>x[0]).concat(GAMES.filter(g=>here(g)&&state.prefs[g.id]==="later"))}
 function renderDisc(){
   const q=queue(), g=q[0], no=GAMES.filter(x=>state.prefs[x.id]==="no"), yes=GAMES.filter(x=>state.prefs[x.id]==="yes"&&!x.lib);
   const card=g?`<article class="feat" id="dcard" data-id="${g.id}">
@@ -1009,6 +1060,7 @@ function renderSettings(){
     return `<div class="urlrow" data-id="${g.id}" data-name="${esc((g.n+" "+site).toLowerCase())}">
       <b>${esc(g.n)} <span class="help">${esc(site)}</span>${g.placeholder&&!cur?'<span class="tag">קישור זמני</span>':""}${MAIN_PAGES.includes(eff)?'<span class="tag">עמוד ראשי בלבד</span>':""}</b>
       <input type="url" inputmode="url" dir="ltr" autocomplete="off" spellcheck="false" aria-label="הקישור של ${esc(g.n)}" data-url="${g.id}" value="${esc(cur||(isCustom(g)?g.u0:""))}" placeholder="${esc(g.u0.replace(/^https:\/\//,"").slice(0,60))}">
+      <button class="tbtn" type="button" data-act="gamecfg" data-id="${g.id}">הגדרות המשחק (קושי, ניקוד)</button>
       ${isCustom(g)?`<button class="tbtn" type="button" data-act="delcustom" data-id="${g.id}">למחוק את המשחק הזה</button>`:""}</div>`};
   const diag=NATIVE&&NATIVE.diagnostics?NATIVE.diagnostics():"בדפדפן רגיל אין נתוני מכשיר.";
   document.getElementById("v-settings").innerHTML=`<div class="set">
@@ -1118,6 +1170,34 @@ function manualField(kind,id,val){
 /* The number set by hand (1.11.2): it wins over the text, and stays out of what the text's result was out of ("45" of 50). */
 function readManual(kind,el,max){const v=el.value.trim(); if(!v) return null; if(kind==="time"){return parseResult(v,"time")} if(kind==="score"){const p=parseResult(v,"score"); if(p) return p} const n=parseFloat(v); return isNaN(n)?null:{v:n,fail:false,max:kind==="guesses"?(max||6):kind==="score"?max:undefined}}
 
+/* A game's settings (2.1), for ours and the built-in ones alike: how hard it is (its points times 1, 1.5 or 2 from this evening on),
+   how its result is read (when the catalogue has it wrong: Noillirk's thousands), and its link. */
+
+function openGameCfg(id){
+  const g=byId[id]; if(!g) return;
+  const t=TODAY(), duel=isDuel(g), lv0=levelOn(id,t), m0=metricOf(g), cur=(state.urls&&state.urls[id])||"";
+  let lv=lv0;
+  const site=SITES[g.s]?SITES[g.s].name:"";
+  openSheet(`<h3 id="sheetTitle">הגדרות המשחק: ${esc(g.n)}</h3>
+    <p class="help" style="margin:0 0 10px">${esc([site,g.k].filter(Boolean).join(" · "))}</p>
+    ${duel?`<p class="help">משחק ראש בראש: מי שניצח מקבל את הנקודה, בלי דרגות קושי.</p>`:`<div class="field"><span>דרגת קושי</span>
+      <div class="filters lvls" role="radiogroup" aria-label="דרגת קושי">${LEVEL_NAMES.map((n,i)=>`<button class="f" type="button" role="radio" data-lvl="${i+1}" aria-pressed="${lv0===i+1}" aria-checked="${lv0===i+1}">${n} ×${LEVEL_W[i]}</button>`).join("")}</div>
+      <span class="help">הנקודות של המשחק כפול הדרגה, מהערב הזה והלאה. ערבים קודמים נשארים כמו שהיו.</span></div>`}
+    <div class="field"><span>איך סופרים תוצאה</span><select id="cfgMetric" aria-label="איך סופרים תוצאה">${METRICS.map(([v,l])=>`<option value="${v}" ${v===m0?"selected":""}>${esc(l)}${v===(g.metric||"none")?" (כמו במאגר)":""}</option>`).join("")}</select></div>
+    <div class="field"><span>הקישור (מתחיל ב-https://)</span><input id="cfgUrl" type="url" inputmode="url" dir="ltr" autocomplete="off" spellcheck="false" aria-label="הקישור של ${esc(g.n)}" value="${esc(cur||(isCustom(g)?g.u0:""))}" placeholder="${esc(g.u0.replace(/^https:\/\//,"").slice(0,60))}"></div>
+    <div class="row-btns"><button class="btn primary main" id="cfgSave" type="button">שמירה</button><button class="tbtn" data-act="close" type="button">ביטול</button></div>`);
+  document.querySelectorAll("#sheet [data-lvl]").forEach(b=>b.addEventListener("click",()=>{lv=+b.dataset.lvl;
+    document.querySelectorAll("#sheet [data-lvl]").forEach(x=>{const on=+x.dataset.lvl===lv; x.setAttribute("aria-pressed",on); x.setAttribute("aria-checked",on)})}));
+  document.getElementById("cfgSave").onclick=()=>{
+    const v=document.getElementById("cfgUrl").value.trim(), m=document.getElementById("cfgMetric").value;
+    if(v&&!validUrl(v)){toast("הקישור צריך להתחיל ב-https://");return}
+    state.urls=state.urls||{}; if(!v||v===g.u0) delete state.urls[id]; else state.urls[id]=v; g.u=state.urls[id]||g.u0;
+    state.metrics=state.metrics||{}; if(m===(g.metric||"none")) delete state.metrics[id]; else state.metrics[id]=m;
+    if(!duel&&lv!==lv0) setLevel(id,lv);
+    save(); closeSheet(); render(); toast("ההגדרות של "+g.n+" נשמרו.");
+  };
+}
+
 function openResult(id){
   const g=byId[id], t=TODAY(), e=state.log[t]&&state.log[t][id]; let kind=metricOf(g); if(kind==="none") kind="guesses";
   const r=e&&e.r;
@@ -1132,12 +1212,12 @@ function openResult(id){
   const current=()=>{const t=parseResult(ta.value,kind); let p=readManual(kind,man,t&&t.max)||t; if(fail.checked) p={v:(p&&p.v)||0,max:p&&p.max,fail:true}; return p};
   const byHand=()=>!!readManual(kind,man);
   ta.addEventListener("input",()=>{man.value=""});
-  const upd=()=>{const p=current(); if(!p){pv.textContent=ta.value.trim()?"לא זיהיתי תוצאה. אפשר להקליד ידנית.":"";return} const rr={...p,kind}; pv.innerHTML=`זוהה: <b>${esc(fmtVal(kind,rr))}</b> · ${2+resultPts(id,rr,t)} נקודות ספה`};
+  const upd=()=>{const p=current(); if(!p){pv.textContent=ta.value.trim()?"לא זיהיתי תוצאה. אפשר להקליד ידנית.":"";return} const rr={...p,kind}; pv.innerHTML=`זוהה: <b>${esc(fmtVal(kind,rr))}</b> · ${weighed(2+resultPts(id,rr,t),levelOn(id,t))} נקודות ספה`};
   [ta,man,fail].forEach(x=>x.addEventListener("input",upd)); upd();
   document.getElementById("saveR").onclick=()=>{
     const p=current(); state.log[t]=state.log[t]||{}; const cur=state.log[t][id]||{w:""};
     if(p){cur.r={v:p.v,max:p.max,fail:!!p.fail,kind,raw:byHand()?"":ta.value.trim().slice(0,400)}} cur.t=Date.now(); state.log[t][id]=cur;
-    save();closeSheet();render();toast(p?"נשמר. "+(2+resultPts(id,cur.r,t))+" נקודות ספה.":"סומן בלי תוצאה.");
+    save();closeSheet();render();toast(p?"נשמר. "+weighed(2+resultPts(id,cur.r,t),levelOn(id,t))+" נקודות ספה.":"סומן בלי תוצאה.");
   };
   const c=document.getElementById("clearR"); if(c) c.onclick=()=>{delete state.log[t][id].r;save();closeSheet();render();toast("התוצאה נמחקה.")};
 }
@@ -1256,6 +1336,7 @@ document.querySelector("main").addEventListener("click",e=>{
   if(act==="delcustom"){delCustom(id);return}
   if(act==="copydiag"){copyDiag();return}
   if(act==="result"){openResult(id);return}
+  if(act==="gamecfg"){openGameCfg(id);return}
   if(act==="duel"){openDuel(id);return}
   if(act==="mark"){
     state.log[t]=state.log[t]||{};

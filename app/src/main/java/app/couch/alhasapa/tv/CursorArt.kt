@@ -25,6 +25,22 @@ enum class CursorShape(val id: String, val label: String) {
     }
 }
 
+/**
+ * How far the remote's arrows move the cursor (2.1: "every press moves it too far"): a share of the speed it had until now, for the
+ * small step of a short press and for the run of a held one alike.
+ */
+enum class CursorSpeed(val id: String, val label: String, val factor: Float) {
+    SLOWEST("xs", "איטי מאוד", 0.35f),
+    SLOW("s", "איטי", 0.55f),
+    MEDIUM("m", "בינוני", 0.75f),
+    NORMAL("n", "רגיל", 1f),
+    FAST("f", "מהיר", 1.4f);
+
+    companion object {
+        fun of(id: String?): CursorSpeed = entries.firstOrNull { it.id == id } ?: NORMAL
+    }
+}
+
 /** How large the cursor is, in dp of the screen (the paw of 1.9.5 was about 40). */
 enum class CursorSize(val id: String, val label: String, val dp: Float) {
     SMALL("s", "קטן", 22f),

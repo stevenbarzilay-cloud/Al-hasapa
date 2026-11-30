@@ -18,6 +18,9 @@ class HomeNav(private val rtl: Boolean = true) : ScreenNav {
     /** What OK does on a button of the home. */
     var onOk: (id: String) -> Unit = {}
 
+    /** The row the focus begins on when it is nowhere yet (2.1: the evening's shelf, under the row of search and kinds). */
+    var startRow = 0
+
     /** The button last focused in each row (by id: the shelf reorders itself when a game is played), and overall. */
     private val kept = HashMap<Int, String>()
     var last: String? = null
@@ -31,7 +34,7 @@ class HomeNav(private val rtl: Boolean = true) : ScreenNav {
     }
 
     /** Where the focus is put when it is nowhere: back where it was, else the first button of the first row. */
-    fun home(): String? = last?.takeIf { position(it) != null } ?: rows.firstOrNull { it.isNotEmpty() }?.first()
+    fun home(): String? = last?.takeIf { position(it) != null } ?: rows.getOrNull(startRow)?.firstOrNull() ?: rows.firstOrNull { it.isNotEmpty() }?.first()
 
     /** The focus is on [id] now (however it got there): remembered for its row. */
     fun note(id: String?) {

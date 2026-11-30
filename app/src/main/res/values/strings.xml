@@ -248,6 +248,15 @@
     <string name="tvset_cursor">הסמן</string>
     <string name="tvset_cursor_help">מה שמזיזים בחצים במצב כפה, או בלוח המגע של הטלפון. הנקודה האדומה בקצה שלו היא מה שנלחץ.</string>
     <string name="tvset_cursor_size">גודל הסמן</string>
+    <string name="tvset_cursor_speed">רגישות השלט</string>
+    <string name="tvset_cursor_speed_help">כמה רחוק לחיצה על החצים מזיזה את הסמן. איטי יותר: צעדים קטנים ומדויקים.</string>
+    <string name="home_clock">השעה %1$s</string>
+    <string name="home_search">🔍 חיפוש</string>
+    <string name="home_search_for">🔍 %1$s</string>
+    <string name="home_search_clear">✕ ניקוי</string>
+    <string name="home_kind_all">הכול</string>
+    <string name="home_found_none">לא מצאנו משחק כזה. אפשר לנקות את החיפוש, או לבחור "הכול".</string>
+    <string name="home_found_none_here">על המדף של הערב אין משחק כזה. יש במדף שמתחת.</string>
     <string name="tvset_smaller">להקטין</string>
     <string name="tvset_larger">להגדיל</string>
     <string name="result_tv_less10">פחות 10</string>

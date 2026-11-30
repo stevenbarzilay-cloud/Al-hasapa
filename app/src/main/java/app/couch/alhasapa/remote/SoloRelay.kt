@@ -381,10 +381,10 @@ class SoloRelay(
                 if (k == "log") continue
                 val one = Shared.blank(share).put(k, share.get(k))
                 // A stamp travels with what it stamps: the library's and the links' stamps go with them.
-                if (k == "prefs" || k == "urls" || k == "custom" || k == "jokes") continue
+                if (k in Shared.KEYED || k == "custom" || k == "jokes") continue
                 if (k == Shared.STAMPS) {
                     val all = share.optJSONObject(Shared.STAMPS) ?: continue
-                    for (name in listOf("prefs", "urls", "custom", "jokes")) {
+                    for (name in Shared.KEYED + listOf("custom", "jokes")) {
                         val st = JSONObject().apply { for (s in all.keys().asSequence().filter { it == name || it.startsWith("$name|") }) put(s, all.optLong(s)) }
                         if (st.length() == 0) continue
                         val part = Shared.blank(share).put(Shared.STAMPS, st).apply { if (share.has(name)) put(name, share.get(name)) }

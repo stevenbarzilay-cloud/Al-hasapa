@@ -49,6 +49,21 @@ class RemoteLogicTest {
         assertEquals(160f, c.speedDpPerSec(0), 0f); assertEquals(1060f, c.speedDpPerSec(10_000), 0f)
     }
 
+    /** 2.1: the remote's sensitivity: every move of the arrows, the short press's step and the held run alike, is that share of it. */
+    @Test
+    fun theRemotesSensitivityScalesEveryMoveOfTheArrows() {
+        val full = cursor(); val r = Rec()
+        full.keyDown(Dir.RIGHT, r); val step = full.x - 500f
+        val slow = cursor().apply { speedFactor = CursorSpeed.SLOWEST.factor }
+        slow.keyDown(Dir.RIGHT, r); val small = slow.x - 500f
+        assertEquals("a short press moves a third of the way", step * 0.35f, small, 0.01f)
+        assertEquals(160f * 0.35f, slow.speedDpPerSec(0), 0.01f)
+        assertEquals(1060f * 0.35f, slow.speedDpPerSec(10_000), 0.01f)
+        assertEquals("as it always was by default", CursorSpeed.NORMAL, CursorSpeed.of(null))
+        assertEquals(1f, CursorSpeed.NORMAL.factor, 0f)
+        assertEquals(CursorSpeed.SLOW, CursorSpeed.of("s"))
+    }
+
     @Test
     fun releasingAnArrowStopsTheCursorAndRestartsTheRamp() {
         val c = cursor(); val r = Rec()

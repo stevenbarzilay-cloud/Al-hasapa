@@ -38,6 +38,29 @@ class SharedTest {
     private fun result(v: Int, max: Int, t: Long, raw: String = "") =
         JSONObject().put("w", "").put("r", JSONObject().put("v", v).put("max", max).put("fail", false).put("kind", "guesses").apply { if (raw.isNotEmpty()) put("raw", raw) }).put("t", t)
 
+    /** 2.1: a game's difficulty and its kind of result, set on one device, reach the others like the library: the newer wins. */
+    @Test
+    fun aGamesLevelAndKindOfResultTravelAndTheNewerWins() {
+        val phone = Device(); val tv = Device()
+        phone.repo.update { s ->
+            s.put("levels", JSONObject().put("hzlogic", JSONArray().put(JSONArray().put(day).put(3))))
+            s.put("metrics", JSONObject().put("noillirk", "time"))
+        }
+        assertTrue(phone.state().getJSONObject(Shared.STAMPS).has("levels|hzlogic"))
+        assertTrue(phone.state().getJSONObject(Shared.STAMPS).has("metrics|noillirk"))
+        assertTrue(tv.repo.mergeShared(phone.share()))
+        assertEquals(3, Scoring.levelOn(tv.state().optJSONObject("levels"), "hzlogic", day))
+        assertEquals("time", tv.state().getJSONObject("metrics").getString("noillirk"))
+        // Changed back on the TV later: the phone hears it; the older copy does not undo it.
+        val old = phone.share()
+        tv.now += 60_000
+        tv.repo.update { s -> s.getJSONObject("metrics").remove("noillirk") }
+        assertTrue(phone.repo.mergeShared(tv.share()))
+        assertFalse("ours taken away on the phone too", phone.state().getJSONObject("metrics").has("noillirk"))
+        assertFalse(tv.repo.mergeShared(old))
+        assertFalse(tv.state().getJSONObject("metrics").has("noillirk"))
+    }
+
     @Test
     fun aResultSavedOnTheTvReachesThePhoneAndThePointsAreAlike() {
         val tv = Device(); val phone = Device()

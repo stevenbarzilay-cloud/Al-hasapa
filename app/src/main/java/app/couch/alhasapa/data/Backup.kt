@@ -94,6 +94,8 @@ object Backup {
         if (jokes.isNotEmpty()) local.put("jokes", JSONArray(jokes.filter { it.isNotBlank() }.take(60)))
         // prefs / urls: add what is missing, never override a choice made here
         mergeMissing(local, incoming, "prefs")
+        mergeMissing(local, incoming, "levels")
+        mergeMissing(local, incoming, "metrics")
         mergeMissing(local, incoming, "urls")
         mergeMissing(local, incoming, "displays")
         // our own games: the union, local first (an id that exists on both sides stays as it is here)

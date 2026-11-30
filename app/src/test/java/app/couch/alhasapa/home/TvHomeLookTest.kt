@@ -213,7 +213,7 @@ class TvHomeLookTest {
         show()
         val shelf = model().tonight.map { it.id }
         val more = model().more.map { it.id }
-        assertEquals(3, more.size); assertTrue(shelf.size > 60)
+        assertEquals(3, more.size); assertTrue("${shelf.size}", shelf.size > 50)            // (LinkedIn's games are not on a TV: 2.1)
         // Twelve presses one after the other, with no time for the screen to settle between them.
         rule.runOnIdle { repeat(12) { c.handleKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)); c.handleKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT)) } }
         rule.waitForIdle()

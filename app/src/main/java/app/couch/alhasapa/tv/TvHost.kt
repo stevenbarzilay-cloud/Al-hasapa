@@ -30,10 +30,11 @@ class TvHost(private val activity: ComponentActivity) {
         c.uiScale = prefs.getInt(UI, 100) / 100f
         c.cursorShape = CursorShape.of(prefs.getString(CURSOR, null))
         c.cursorSize = CursorSize.of(prefs.getString(CURSOR_SIZE, null))
+        c.cursorSpeed = CursorSpeed.of(prefs.getString(CURSOR_SPEED, null))
         c.onLookChanged = {
             prefs.edit {
                 putInt(PICTURE, (c.pictureScale * 100).roundToInt()); putInt(UI, (c.uiScale * 100).roundToInt())
-                putString(CURSOR, c.cursorShape.id); putString(CURSOR_SIZE, c.cursorSize.id)
+                putString(CURSOR, c.cursorShape.id); putString(CURSOR_SIZE, c.cursorSize.id); putString(CURSOR_SPEED, c.cursorSpeed.id)
             }
         }
     }
@@ -99,6 +100,7 @@ class TvHost(private val activity: ComponentActivity) {
         const val UI = "ui"
         const val CURSOR = "cursor"
         const val CURSOR_SIZE = "cursor_size"
+        const val CURSOR_SPEED = "cursor_speed"
     }
 }
 

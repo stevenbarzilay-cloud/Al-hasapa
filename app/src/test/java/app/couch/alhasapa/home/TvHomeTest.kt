@@ -41,14 +41,16 @@ class TvHomeTest {
     @Test
     fun theShelfPutsWhatIsLeftFirstAndCountsTheEvening() {
         val m = HomeModel.from(stateWithKrillionPlayed(), catalog, pieces, date)
-        val lib = catalog.games.filter { catalog.inLib(it, null) }
+        // LinkedIn's games are each played on our own phone (2.1): not on the TV's shelves at all.
+        val lib = catalog.games.filter { catalog.inLib(it, null) && it.s != "li" }
         assertEquals(lib.size, m.total)
+        assertTrue("no LinkedIn game on the TV", (m.tonight + m.more).none { c -> catalog.game(c.id)!!.s == "li" })
         assertEquals(1, m.done)
         assertEquals("the played one goes last", "krillion", m.tonight.last().id)
         assertTrue(m.tonight.last().played)
         assertFalse(m.tonight.first().played)
         assertTrue("the rest of the catalogue is a second row", m.more.none { c -> lib.any { it.id == c.id } })
-        assertEquals(catalog.games.size, m.tonight.size + m.more.size)
+        assertEquals(catalog.games.count { it.s != "li" }, m.tonight.size + m.more.size)
         assertTrue("the day in Hebrew: ${m.day}", m.day.contains("23") && m.day.contains("נובמבר"))
         val krillion = m.tonight.last()
         assertEquals("what it is, for the top of the home", "ידע", krillion.kind)

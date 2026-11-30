@@ -24,7 +24,7 @@ object ResultStore {
 
     fun save(repo: StateRepository, game: Game, day: String, who: String?, input: ResultInput, now: Long = System.currentTimeMillis()): Outcome {
         val before = repo.snapshot()
-        val draft = ResultDraft.evaluate(game, input.text, input.manual, input.fail, before.optJSONObject("log") ?: JSONObject(), day)
+        val draft = ResultDraft.evaluate(game, input.text, input.manual, input.fail, before.optJSONObject("log") ?: JSONObject(), day, before.optJSONObject("levels"))
         if (game.isDuel) {
             val side = who?.takeIf { it == "a" || it == "b" } ?: return Outcome.Nothing
             val p = draft.parsed ?: return Outcome.Nothing

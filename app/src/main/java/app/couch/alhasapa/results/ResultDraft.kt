@@ -52,7 +52,7 @@ object ResultDraft {
      * the text (1.11.2: a misread "11/50" could not be mended), and keeps the text's "out of"; the text is kept with the result only
      * when the result came from it.
      */
-    fun evaluate(game: Game, text: String, manual: String, fail: Boolean, log: JSONObject, day: String): Draft {
+    fun evaluate(game: Game, text: String, manual: String, fail: Boolean, log: JSONObject, day: String, levels: JSONObject? = null): Draft {
         var kind = kindOf(game)
         val fromText = Scoring.parseResult(text, kind)
         val fromHand = readManual(kind, manual, fromText?.max)
@@ -63,7 +63,7 @@ object ResultDraft {
         if (fail) p = Parsed(v = p?.v?.takeIf { !it.isNaN() && it != 0.0 } ?: 0.0, max = p?.max, fail = true)
         val parsed = p ?: return Draft(null, null, 0)
         val r = Result(v = parsed.v, max = parsed.max, fail = parsed.fail, kind = kind, raw = if (fromHand != null) "" else text.trim().take(MAX_RAW))
-        return Draft(parsed, r, 2 + Scoring.resultPts(log, game.id, r, day))
+        return Draft(parsed, r, Scoring.weighed(2 + Scoring.resultPts(log, game.id, r, day), Scoring.levelOn(levels, game.id, day)))
     }
 
     const val MAX_RAW = 400

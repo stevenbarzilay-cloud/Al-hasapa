@@ -72,6 +72,10 @@ object Scoring {
     private val SCORE_FRACTION = Regex("$NOT_AFTER_WORD([0-9][0-9,]*(?:\\.[0-9]+)?)$S/$S([0-9][0-9,]*(?:\\.[0-9]+)?)")
     /** A score with no "out of" ("12 points", "9 correct"). */
     private val SCORE_WORD = Regex("([0-9][0-9,]*(?:\\.[0-9]+)?)${S}(?:points?|pts|נקודות|נק׳|correct|נכונות|נכונים)", RegexOption.IGNORE_CASE)
+    /** A score said before its number ("Score: 4,350", "ניקוד 4,350"), not one out of something (2.1). */
+    private val SCORE_LABEL = Regex("(?:score|total|ניקוד|סה\"כ|סה״כ|סך הכול)$S[:：]?$S([0-9][0-9,]*(?:\\.[0-9]+)?)(?![0-9,.]|$S/)", RegexOption.IGNORE_CASE)
+    /** A number in thousands written with its commas ("4,350"), and not a puzzle's number ("#1,045"): Noillirk's scores (2.1). */
+    private val SCORE_THOUSANDS = Regex("(?<![#0-9,.A-Za-z])([0-9]{1,3}(?:,[0-9]{3})+)(?![0-9,]|\\.[0-9])")
 
     private fun number(s: String): Double? = s.replace(",", "").toDoubleOrNull()
 
@@ -144,6 +148,8 @@ object Scoring {
                     if (a != null && b != null && b > 0 && a <= b) return Parsed(a, b.toInt().takeIf { it.toDouble() == b } ?: kotlin.math.ceil(b).toInt(), false)
                 }
                 SCORE_WORD.find(t)?.let { m -> number(m.groupValues[1])?.let { return Parsed(it, null, false) } }
+                SCORE_LABEL.find(t)?.let { m -> number(m.groupValues[1])?.let { return Parsed(it, null, false) } }
+                SCORE_THOUSANDS.findAll(t).mapNotNull { number(it.groupValues[1]) }.maxOrNull()?.let { return Parsed(it, null, false) }
                 return null
             }
         }
@@ -211,18 +217,46 @@ object Scoring {
 
     private fun jsRound(x: Double): Int = Math.floor(x + 0.5).toInt()
 
-    /** 2 points for playing (nothing for a head-to-head entry, which has its own scoreboard) plus the result's points. */
-    fun entryPts(log: JSONObject, id: String, entry: JSONObject?, day: String?): Int {
+    /**
+     * 2 points for playing (nothing for a head-to-head entry, which has its own scoreboard) plus the result's points, times the game's
+     * difficulty on that evening (2.1, see [levelOn]; [levels] null: as the prototype counted, times 1).
+     */
+    fun entryPts(log: JSONObject, id: String, entry: JSONObject?, day: String?, levels: JSONObject? = null): Int {
         if (entry == null || (entry.has("d") && !entry.isNull("d"))) return 0
-        return 2 + resultPts(log, id, Result.fromJson(entry.optJSONObject("r")), day)
+        return weighed(2 + resultPts(log, id, Result.fromJson(entry.optJSONObject("r")), day), levelOn(levels, id, day))
     }
 
-    fun dayPts(log: JSONObject, day: String): Int {
+    fun dayPts(log: JSONObject, day: String, levels: JSONObject? = null): Int {
         val d = log.optJSONObject(day) ?: return 0
         var sum = 0
-        for (id in d.keys()) sum += entryPts(log, id, d.optJSONObject(id), day)
+        for (id in d.keys()) sum += entryPts(log, id, d.optJSONObject(id), day, levels)
         return sum
     }
+
+    /**
+     * Difficulty (2.1): each game has a level, 1 (easy: its points as they always were), 2 (×1.5) or 3 (×2), set in its settings. A level
+     * holds from the evening it was set on: state.levels keeps, for each game, the evenings it changed on with the level from then
+     * (`[["2026-11-30", 3], ...]`), so evenings played before a change keep the points they had. [day] null: the level now.
+     */
+    fun levelOn(levels: JSONObject?, id: String, day: String?): Int {
+        val a = levels?.optJSONArray(id) ?: return 1
+        var at = ""
+        var level = 1
+        for (i in 0 until a.length()) {
+            val p = a.optJSONArray(i) ?: continue
+            val since = p.optString(0)
+            if (since.isEmpty() || (day != null && since > day) || since < at) continue
+            at = since
+            level = p.optInt(1, 1).coerceIn(1, LEVEL_WEIGHTS.size)
+        }
+        return level
+    }
+
+    /** What a level multiplies a game's points by. */
+    val LEVEL_WEIGHTS = doubleArrayOf(1.0, 1.5, 2.0)
+
+    /** [points] times the weight of [level], rounded as the hub rounds (JavaScript's Math.round). */
+    fun weighed(points: Int, level: Int): Int = if (level <= 1) points else jsRound(points * LEVEL_WEIGHTS[(level - 1).coerceIn(0, LEVEL_WEIGHTS.size - 1)])
 
     /** "a", "b" or "t" (tie); null until both sides have a result. Lower wins: time, or guesses in Pinpoint; a miss loses. */
     fun duelWinner(entry: JSONObject?): String? {
@@ -248,7 +282,12 @@ object Scoring {
         r.fail -> "לא נפתר"
         kind == "time" -> fmtT(r.v)
         kind == "guesses" -> jsNumber(r.v).toString() + (if ((r.max ?: 0) != 0) "/${r.max}" else "")
-        kind == "score" && (r.max ?: 0) != 0 -> jsNumber(r.v).toString() + "/${r.max}"
-        else -> jsNumber(r.v).toString() + " " + KIND_LABEL[kind]
+        kind == "score" && (r.max ?: 0) != 0 -> fmtNum(kind, r.v) + "/" + fmtNum(kind, r.max!!.toDouble())
+        else -> fmtNum(kind, r.v) + " " + KIND_LABEL[kind]
     }
+
+    /** A score in thousands keeps its commas (2.1: Noillirk's "4,350"); everything else as the prototype printed it. */
+    private fun fmtNum(kind: String, v: Double): String =
+        if (kind == "score" && v == Math.floor(v) && Math.abs(v) >= 1000 && Math.abs(v) < 1e15) String.format(java.util.Locale.US, "%,d", v.toLong())
+        else jsNumber(v).toString()
 }

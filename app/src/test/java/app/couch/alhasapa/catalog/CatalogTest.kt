@@ -56,7 +56,7 @@ class CatalogTest {
     @Test
     fun linksAreHttpsAndPlaceholdersAreFlagged() {
         for (g in catalog.games) assertTrue("${g.id} link must be https: ${g.u}", g.u.startsWith("https://"))
-        assertEquals(setOf("midi", "noillirk", "moreless", "codenames", "cutle", "coffeegolf"),
+        assertEquals(setOf("midi", "moreless", "codenames", "cutle", "coffeegolf"),
             catalog.games.filter { it.placeholder }.map { it.id }.toSet())
     }
 

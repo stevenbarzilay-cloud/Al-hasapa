@@ -130,7 +130,7 @@ fun ResultSheet(
     var credit by remember { mutableStateOf(existing?.optString("w").orEmpty()) }
 
     val log = support.state.optJSONObject("log") ?: JSONObject()
-    val draft = remember(text, manual, fail, support) { ResultDraft.evaluate(game, text, manual, fail, log, support.day) }
+    val draft = remember(text, manual, fail, support) { ResultDraft.evaluate(game, text, manual, fail, log, support.day, support.state.optJSONObject("levels")) }
     val canClear = onClear != null && (if (solo) soloSide?.hasResult == true else if (duel) existing?.optJSONObject("d")?.optJSONObject(who ?: "") != null else existingResult != null)
     val save = { onSave(ResultInput(text = text, manual = manual, fail = fail, credit = if (duel) null else credit)) }
 

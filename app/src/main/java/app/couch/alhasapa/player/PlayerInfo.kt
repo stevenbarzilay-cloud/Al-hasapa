@@ -28,7 +28,7 @@ data class PlayerInfo(
             return PlayerInfo(
                 done = lib.count { CouchState.entry(state, day, it.id) != null },
                 total = lib.size,
-                points = Scoring.dayPts(state.optJSONObject("log") ?: JSONObject(), day),
+                points = Scoring.dayPts(state.optJSONObject("log") ?: JSONObject(), day, state.optJSONObject("levels")),
                 nameA = a, nameB = b,
                 pieceA = pieces.styleFor(state, "a"), pieceB = pieces.styleFor(state, "b"),
                 who = who,

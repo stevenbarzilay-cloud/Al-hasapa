@@ -21,6 +21,8 @@ data class Site(
     val sessionCookies: List<String>,
     /** "games" = one shared browser profile; "player" = a separate profile per person (LinkedIn). */
     val profile: String,
+    /** Its games are shown on a TV too (2.1: LinkedIn's are each played on our own phone, and only there). */
+    val onTv: Boolean = true,
 )
 
 data class Game(
@@ -33,7 +35,7 @@ data class Game(
     val d: String,
     val lib: Boolean,
     val why: String?,
-    /** guesses | mistakes | hints | time | words | none */
+    /** guesses | mistakes | hints | time | words | score | none: how a result is read and scored (ours, where we changed it: 2.1). */
     val metric: String,
     /** The link is a Google search standing in for a direct one. */
     val placeholder: Boolean,
@@ -52,6 +54,8 @@ data class Game(
      * itself for it (1.9.8), where the game is touched on the phone's screen.
      */
     val touch: Boolean = false,
+    /** The catalogue's own metric, when we changed it in the game's settings (2.1); null when [metric] is the catalogue's. */
+    val metric0: String? = null,
 ) {
     /** Head to head: each person plays alone and pastes their own result (the LinkedIn games). */
     val isDuel: Boolean get() = s == "li"
@@ -91,13 +95,16 @@ class Catalog(val sites: Map<String, Site>, val games: List<Game>) {
     /** True for a link that is only a stand-in: the player lets the person follow it to a real page. */
     fun roams(game: Game, effectiveUrl: String): Boolean = game.placeholder && effectiveUrl == game.u
 
+    /** Whether [game] is shown on a TV (2.1: not LinkedIn's, which are each played on our own phone). */
+    fun onTv(game: Game): Boolean = siteOf(game)?.onTv != false
+
     /** What the hub needs: sites and games, each game with its effective link `u` and the catalogue's own `u0`. */
     fun toHubJson(state: JSONObject?): String {
         val g = JSONArray()
         for (game in games) {
             g.put(
                 JSONObject().put("id", game.id).put("n", game.n).put("s", game.s).put("k", game.k).put("m", game.m)
-                    .put("u", urlFor(game, state)).put("u0", game.u).put("d", game.d).put("metric", game.metric)
+                    .put("u", urlFor(game, state)).put("u0", game.u).put("d", game.d).put("metric", game.metric0 ?: game.metric)
                     .apply {
                         if (game.lib) put("lib", 1); if (game.why != null) put("why", game.why); if (game.placeholder) put("placeholder", true)
                         if (game.pick != null) put("pick", game.pick)
@@ -106,9 +113,23 @@ class Catalog(val sites: Map<String, Site>, val games: List<Game>) {
         }
         val s = JSONObject()
         for (site in sites.values) {
-            s.put(site.id, JSONObject().put("name", site.name).put("color", site.color).put("account", site.account).put("label", site.label))
+            s.put(site.id, JSONObject().put("name", site.name).put("color", site.color).put("account", site.account).put("label", site.label)
+                .apply { if (!site.onTv) put("tv", false) })
         }
         return JSONObject().put("sites", s).put("games", g).toString()
+    }
+
+    /**
+     * The same catalogue with the metrics we set ourselves in a game's settings (2.1: state.metrics, game id to metric): a built-in game
+     * whose kind of result the catalogue has wrong. An unknown metric, or one for a game that is not here, is left out.
+     */
+    fun withMetrics(metrics: JSONObject?): Catalog {
+        if (metrics == null || metrics.length() == 0) return this
+        val changed = games.map { g ->
+            val m = metrics.optString(g.id)
+            if (m in METRICS && m != g.metric) g.copy(metric = m, metric0 = g.metric) else g
+        }
+        return Catalog(sites, changed)
     }
 
     /**
@@ -138,6 +159,9 @@ class Catalog(val sites: Map<String, Site>, val games: List<Game>) {
             touch = o.optBoolean("touch", false),
         )
 
+        /** The kinds of result a game can have (see [Game.metric]). */
+        val METRICS = setOf("guesses", "mistakes", "hints", "time", "words", "score", "none")
+
         /** The suggestions in the order they are offered: the hand-picked ones by their [Game.pick], then the rest as the catalogue has them. */
         fun offered(games: List<Game>): List<Game> = games.sortedBy { it.pick ?: Int.MAX_VALUE }
 
@@ -158,6 +182,7 @@ class Catalog(val sites: Map<String, Site>, val games: List<Game>) {
                     loginUrl = o.optString("loginUrl").takeIf { it.isNotBlank() },
                     sessionCookies = strings(o.optJSONArray("sessionCookies")),
                     profile = o.optString("profile", "games"),
+                    onTv = o.optBoolean("tv", true),
                 )
             }
             val games = ArrayList<Game>()

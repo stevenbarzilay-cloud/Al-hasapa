@@ -171,7 +171,87 @@ class TvHomeRemoteTest {
         up()
         assertEquals(shelf[2], focusedGame()); assertFocusedCardIsShown()
         up()
-        assertEquals("nothing above the shelf", shelf[2], focusedGame())
+        assertEquals("above the shelf: the search and the kinds (2.1)", SEARCH_ID, c.focusedId)
+        up()
+        assertEquals("nothing above them", SEARCH_ID, c.focusedId)
+        down()
+        assertEquals("and back where the shelf was left", shelf[2], focusedGame())
+    }
+
+    /** 2.1: the time of day at the top of the home. */
+    @Test
+    fun theHomeShowsTheTimeOfDay() {
+        show()
+        val clock = rule.onNodeWithTag(CLOCK_TAG).assertIsDisplayed().fetchSemanticsNode()
+        val text = clock.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+        assertTrue("hours and minutes: $text", Regex("^[0-2][0-9]:[0-5][0-9]$").matches(text))
+    }
+
+    /** 2.1: a kind of game, chosen over the shelves, leaves only those on both of them; "all" brings everything back. */
+    @Test
+    fun aKindChosenOverTheShelvesLeavesOnlyThoseGames() {
+        show()
+        up()
+        assertEquals(SEARCH_ID, c.focusedId)
+        left()
+        assertEquals("then all the kinds, 'all' first", kindId(null), c.focusedId)
+        left()
+        val first = c.focusedId!!.removePrefix(KIND_PREFIX)
+        ok()
+        down()
+        val shown = model().tonight.filter { it.kind == first }
+        assertEquals("the focus is on the first game of that kind", shown.first().id, focusedGame())
+        repeat(shown.size - 1) { left() }
+        assertEquals("and the shelf holds only those", shown.last().id, focusedGame())
+        left()
+        assertEquals("its end", shown.last().id, focusedGame())
+        up(); right(); ok()
+        assertEquals("all of them again", model().tonight.size, nav.rows[1].size)
+        down()
+        assertEquals("back on the game the shelf was left at", shown.last().id, focusedGame())
+        assertTrue(played.isEmpty())
+    }
+
+    /** 2.1: what is typed on the phone (its keyboard mode) searches the home; Enter goes to the first game found; ✕ clears it. */
+    @Test
+    fun typingOnThePhoneSearchesTheHomeAndEnterGoesToWhatWasFound() {
+        show()
+        rule.runOnIdle { c.remoteInput(app.couch.alhasapa.remote.TypedKeys.deliveries("KRILL")) }
+        rule.waitForIdle()
+        rule.onNodeWithText("🔍 krill").assertIsDisplayed()
+        rule.runOnIdle { c.remoteInput(app.couch.alhasapa.remote.TypedKeys.deliveries("\n")) }
+        rule.waitForIdle()
+        assertEquals("krillion", focusedGame())
+        right()
+        assertEquals("only Krillion on the shelf", "krillion", focusedGame())
+        ok()
+        assertEquals(listOf("krillion"), played)
+        // Clearing: the ✕ beside the search.
+        up(); left()
+        assertEquals(SEARCH_CLEAR_ID, c.focusedId)
+        ok()
+        rule.onNodeWithText("🔍 חיפוש").assertIsDisplayed()
+        assertEquals("everything is back on the shelf", model().tonight.size, nav.rows[1].size)
+        down()
+        assertEquals("and the focus where the shelf was left", "krillion", focusedGame())
+    }
+
+    /** 2.1: the TV's own keyboard types into the search too, and a search that finds nothing says so. */
+    @Test
+    fun theTvKeyboardTypesIntoTheSearchAndNothingFoundIsSaid() {
+        show()
+        up(); ok()
+        assertTrue("the keyboard is open", c.keyboardOpen)
+        rule.runOnIdle { for (ch in "zzq") c.press(app.couch.alhasapa.tv.KbKey.Ch(ch.toString())) }
+        rule.waitForIdle()
+        rule.onNodeWithText("🔍 zzq").assertIsDisplayed()
+        rule.onNodeWithTag(FOUND_NONE_TAG).assertIsDisplayed()
+        rule.runOnIdle { repeat(3) { c.press(app.couch.alhasapa.tv.KbKey.Backspace) }; for (ch in "word") c.press(app.couch.alhasapa.tv.KbKey.Ch(ch.toString())) }
+        rule.waitForIdle()
+        rule.runOnIdle { c.press(app.couch.alhasapa.tv.KbKey.Enter) }
+        rule.waitForIdle()
+        assertTrue("Enter put the keyboard away", !c.keyboardOpen)
+        assertEquals("on the first game found", "wordle", focusedGame())
     }
 
     @Test

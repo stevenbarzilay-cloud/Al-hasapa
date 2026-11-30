@@ -8,12 +8,38 @@ Single user, sideloaded, no Play Store. The product brief is in `docs/HANDOFF-PR
 prototype that is the source of truth for look, copy, catalog and scoring is in `couch-artifact/`
 (left untouched). The app's own copy of the hub is in `app/src/main/assets/hub/`.
 
-**Version 2.0.3.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
+**Version 2.1.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
 merge), the isolated game player with persistent logins (NYT, Haaretz, and a separate LinkedIn login for each of us), the
 accounts screen, "who plays?" for head-to-head games, per-site TV display profiles, result capture (the game's own
 Share / Copy, a native result sheet, an Android share target), a once-per-evening Do Not Disturb nudge while casting,
 and a TalkBack / touch-size audit of every native screen. Nothing here was run on a phone while writing it (there is no
 device in the build environment); see "Check on the phone" below for exactly what to try first.
+
+**2.1 (after an evening of tests).** What changed, and where:
+
+- **Difficulty** (`Scoring.levelOn` / `weighed`, the hub's `levelOn` / `setLevel`): each game has a level, קל ×1 (as every game
+  had until now), בינוני ×1.5 or קשה ×2, set in its settings (the ⚙ after its name in the library, or "הגדרות המשחק" beside its
+  link in the settings page). A game's points on an evening (2 for playing and its result) are multiplied by its level on that
+  evening, rounded as the hub rounds; a level holds from the evening it was set on (`state.levels`: for each game, the evenings
+  it changed on and the level from then), so evenings played before keep the points they had. Head-to-head games (LinkedIn's)
+  have their own scoreboard and no level. The phone, the TV and the result sheets all count it the same way.
+- **A game's settings, for the built-in games too**: its level, how its result is read (`state.metrics`, when the catalogue has it
+  wrong: Noillirk's thousands) and its link. Both are kept key by key and travel between the devices like the library (newer
+  wins), go through the relay and the backup.
+- **Noillirk** opens its own page, which moved to Crowdict (`https://crowdict.com/?from=noillirk`), and a share that says Crowdict
+  is Noillirk's. A score in thousands is read whether it says "points" or not ("4,350", "Score: 6,780"; not a puzzle's "#1,045",
+  not a year) and shown with its commas.
+- **LinkedIn's games are on the phone only** (`"tv": false` on the site): not on the TV's shelves, nor in the TV's hub.
+- **The TV's home**: the time of day at the top; over the shelves a row of search and kinds (`HomeSearch`): "🔍 חיפוש" opens the
+  TV's keyboard, and what is typed on the phone (its keyboard mode) goes there too while the home is in front; Enter puts the
+  keyboard away and goes to the first game found; "✕ ניקוי" clears it; "הכול" and each kind of game filter both shelves. ▲ from
+  the first shelf reaches the row. (The picture at the top is a little lower than it was, so everything still fits one screen.)
+- **The phone's library**: a search field over the kinds' filter; it finds games on the shelf, and under "עוד במאגר" the
+  catalogue's others, one press from the shelf.
+- **The remote's sensitivity** (TV settings, "רגישות השלט", beside the cursor's size): how far a press of the arrows moves the
+  cursor, from איטי מאוד (a third) to מהיר.
+- `tools/hub_games_check.cjs` runs the search, a game's settings, the levels' points, the TV's library and the thousands in
+  Chromium.
 
 Results (`results/`):
 
@@ -906,7 +932,7 @@ marks them "קישור זמני"; replace them under "הקישורים שלנו"
 | `app/src/main/res/font/` | IBM Plex Sans Hebrew for native screens (the hub has its own copy in `assets/hub/fonts/`) |
 | `app/src/main/assets/games.json` | The game catalogue (sites and games). Normally you only change a game's `u` (its link), or edit it in the app ("הקישורים שלנו") |
 | `app/src/main/assets/display_profiles.json` | How each site is shown on the TV (mode, zoom, banner CSS) |
-| `tools/` | `make_illustration_masks.py` (illustration masks), `extract_catalog.mjs` (the catalogue as it first came from the prototype), `gen_scoring_vectors.mjs` (golden vectors recorded from the prototype's own scoring), `display_check.cjs`, `sound_check.cjs`, `capture_check.cjs`, `enter_check.cjs`, `tvnav_check.cjs` and `hub_settings_check.cjs` (the injected scripts and the hub's settings page, run in real Chromium) |
+| `tools/` | `make_illustration_masks.py` (illustration masks), `extract_catalog.mjs` (the catalogue as it first came from the prototype), `gen_scoring_vectors.mjs` (golden vectors recorded from the prototype's own scoring), `display_check.cjs`, `sound_check.cjs`, `capture_check.cjs`, `enter_check.cjs`, `tvnav_check.cjs`, `hub_settings_check.cjs` and `hub_games_check.cjs` (the injected scripts and the hub's settings page, run in real Chromium) |
 | `THIRD_PARTY/` | Font license (SIL OFL 1.1) |
 | `couch-artifact/` | The original prototype and the Haaretz layout bug screenshots, kept verbatim |
 

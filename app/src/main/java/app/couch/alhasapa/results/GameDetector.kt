@@ -16,6 +16,8 @@ object GameDetector {
         "times crossword" to "crossword",
         "daily crossword" to "crossword",
         "sports edition" to "connsports",
+        // Noillirk moved to Crowdict (November 2026), and its share may say so.
+        "crowdict" to "noillirk",
     )
 
     /** [state]: for our own links of the games (see [Catalog.urlFor]). */

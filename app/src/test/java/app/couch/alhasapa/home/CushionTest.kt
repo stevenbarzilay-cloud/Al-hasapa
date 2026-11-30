@@ -127,7 +127,7 @@ class CushionTest {
             assertEquals("the catalogue's own kind is untouched (the phone shows it)", "ידע", catalog.game(id)!!.k)
         }
         // Everything else is called what the catalogue calls it, and every kind there is has a symbol.
-        for (g in catalog.games.filter { it.cat == null }) assertEquals(g.id, g.k, all.getValue(g.id).kind)
+        for (g in catalog.games.filter { it.cat == null && it.s != "li" }) assertEquals(g.id, g.k, all.getValue(g.id).kind)
         assertEquals(Category.TRIVIA, Category.of("משהו חדש", null)); assertEquals(Category.TRIVIA, Category.of("ידע", "no-such-symbol"))
         assertEquals("every symbol is worn by some game", Category.entries.toSet(), all.values.map { it.category }.toSet())
     }

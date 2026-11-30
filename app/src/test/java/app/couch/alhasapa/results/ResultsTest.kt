@@ -75,6 +75,15 @@ class ResultsTest {
         assertEquals("13 נקודות", Scoring.fmtVal("score", ResultDraft.evaluate(g("thrice"), "13 points", "", false, JSONObject(), day).result))
         // A date or a number with nothing after it is not a score.
         assertEquals(null, Scoring.parseResult("#812", "score"))
+        // 2.1: Noillirk's scores are in thousands, with nothing after them; or said before their number.
+        assertEquals(4350.0, Scoring.parseResult("Noillirk #45 🎈🎈🎈\n4,350", "score")!!.v, 0.0)
+        assertEquals(12345.0, Scoring.parseResult("Crowdict #1,045 · 12,345 🎈", "score")!!.v, 0.0)
+        assertEquals(6780.0, Scoring.parseResult("Score: 6,780", "score")!!.v, 0.0)
+        assertEquals(812.0, Scoring.parseResult("ניקוד 812", "score")!!.v, 0.0)
+        assertEquals("a fraction still wins", 50, Scoring.parseResult("Score: 41/50", "score")!!.max)
+        assertEquals("a puzzle's number in thousands is not a score", null, Scoring.parseResult("Crowdict #1,045", "score"))
+        assertEquals("nor a year", null, Scoring.parseResult("Crowdict · November 30, 2026", "score"))
+        assertEquals("4,350 נקודות", Scoring.fmtVal("score", ResultDraft.evaluate(g("noillirk"), "Noillirk 4,350", "", false, JSONObject(), day).result))
     }
 
     @Test
@@ -190,6 +199,9 @@ class ResultsTest {
         assertEquals("crossword", id("I solved the Saturday New York Times Crossword in 12:34"))
         assertEquals("connsports", id("Connections: Sports Edition\nPuzzle #100"))
         assertEquals("hz5", id("5 אותיות\n🟩🟩⬛"))
+        // 2.1: Noillirk moved to Crowdict; a share of either name is Noillirk's.
+        assertEquals("noillirk", id("Noillirk #45\n4,350"))
+        assertEquals("noillirk", id("Crowdict #45 🎈 4,350"))
     }
 
     /** 1.11.2: Haaretz's share names no game, only its link ("מי אני?" counts its hints in steps). */

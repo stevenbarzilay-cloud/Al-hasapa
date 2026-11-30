@@ -464,6 +464,20 @@ class TvControllerTest {
         assertFalse(c.dragging); assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), seen)
     }
 
+    /** 2.1: the remote's sensitivity is kept on the controller, which hands it to the cursor; and the TV's own keyboard types into a field of the app's while one is there. */
+    @Test
+    fun theSensitivityReachesTheCursorAndTheKeyboardTypesIntoTheAppsOwnField() {
+        val (c, _) = screen()
+        c.cursorSpeed = CursorSpeed.MEDIUM
+        assertEquals(0.75f, c.cursor.speedFactor, 0f)
+        val got = ArrayList<Delivery>()
+        c.textSink = { got += it }
+        c.openKeyboard()
+        c.press(KbKey.Ch("a"))
+        assertEquals(listOf(Delivery.Code(KeyEvent.KEYCODE_A)), got)
+        c.textSink = null
+    }
+
     @Test
     fun theScriptThatTypesTextIsSafeToEmbed() {
         val js = WebTyper.insertScript("</script> \"'")

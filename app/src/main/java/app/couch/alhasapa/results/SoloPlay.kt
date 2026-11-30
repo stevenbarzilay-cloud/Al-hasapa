@@ -36,7 +36,8 @@ data class SoloOutcome(
 object SoloPlay {
     /** [who]'s result of [game] on [day], played alone: the result read from [input], or "played" when there is none. */
     fun save(repo: StateRepository, game: Game, day: String, who: String, input: ResultInput, now: Long = System.currentTimeMillis()): SoloSide {
-        val draft = ResultDraft.evaluate(game, input.text, input.manual, input.fail, repo.snapshot().optJSONObject("log") ?: JSONObject(), day)
+        val now0 = repo.snapshot()
+        val draft = ResultDraft.evaluate(game, input.text, input.manual, input.fail, now0.optJSONObject("log") ?: JSONObject(), day, now0.optJSONObject("levels"))
         val r = draft.result
         val side = if (r == null) SoloSide(who, null, t = now)
         else SoloSide(who, if (r.fail) null else r.v, r.max, r.fail, r.kind, now)

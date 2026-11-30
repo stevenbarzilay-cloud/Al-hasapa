@@ -257,7 +257,8 @@ class PlayerActivity : ComponentActivity() {
         val hadBest = Scoring.bestTime(before.optJSONObject("log") ?: JSONObject(), game.id, today()) != null
         val o = ResultStore.save(app.repo, game, today(), session.who, input)
         if (tv.enabled) {
-            val evening = Scoring.dayPts(app.repo.snapshot().optJSONObject("log") ?: JSONObject(), today())
+            val after = app.repo.snapshot()
+            val evening = Scoring.dayPts(after.optJSONObject("log") ?: JSONObject(), today(), after.optJSONObject("levels"))
             Cheers.of(o, kind, hadBest, evening)?.let { return it }
         }
         val msg = when (o) {

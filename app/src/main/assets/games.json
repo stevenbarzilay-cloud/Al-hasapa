@@ -112,7 +112,8 @@
    "loginUrl": "https://www.linkedin.com/login",
    "sessionCookies": [
     "li_at"
-   ]
+   ],
+   "tv": false
   },
   "my": {
    "id": "my",
@@ -396,11 +397,10 @@
    "s": "kr",
    "k": "ידע",
    "m": "No",
-   "u": "https://www.google.com/search?q=Noillirk%20daily%20game",
-   "d": "ההפך: התשובה הכי צפויה מנצחת.",
+   "u": "https://crowdict.com/?from=noillirk",
+   "d": "ההפך מ־Krillion: התשובה הכי צפויה מנצחת (היום באתר Crowdict).",
    "metric": "score",
-   "lib": 1,
-   "placeholder": true
+   "lib": 1
   },
   {
    "id": "dialed",

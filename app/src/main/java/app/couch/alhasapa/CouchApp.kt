@@ -172,12 +172,13 @@ class CouchApp : Application() {
     private var catalogRevision = -1L
     private var catalogCache: Catalog? = null
 
-    /** The built-in games plus the ones added in the settings page. Rebuilt only when the state changes. */
+    /** The built-in games plus the ones added in the settings page, with the kinds of result we set ourselves (2.1). Rebuilt only when the state changes. */
     val catalog: Catalog
         get() = synchronized(this) {
             val rev = repo.currentRevision()
             val cached = catalogCache
             if (cached != null && rev == catalogRevision) return cached
-            base.withCustom(repo.snapshot().optJSONArray("custom")).also { catalogCache = it; catalogRevision = rev }
+            val state = repo.snapshot()
+            base.withCustom(state.optJSONArray("custom")).withMetrics(state.optJSONObject("metrics")).also { catalogCache = it; catalogRevision = rev }
         }
 }

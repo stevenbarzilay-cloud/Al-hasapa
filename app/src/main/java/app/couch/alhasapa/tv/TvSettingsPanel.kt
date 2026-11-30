@@ -97,6 +97,14 @@ fun TvSettingsPanel(c: TvController) {
                     }
                 }
             }
+            // How far a press of the remote's arrows moves the cursor (2.1).
+            Setting(stringResource(R.string.tvset_cursor_speed), stringResource(R.string.tvset_cursor_speed_help)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (s in CursorSpeed.entries) {
+                        Choice(PANEL_PREFIX + "speed-" + s.id, s.label, c.cursorSpeed == s, Modifier.width(96.dp), onClick = { c.cursorSpeed = s; c.onLookChanged() }) {}
+                    }
+                }
+            }
         }
     }
 }

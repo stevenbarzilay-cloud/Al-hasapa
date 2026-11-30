@@ -48,8 +48,11 @@ class CursorController(val density: Float) {
         if (first) { x = w / 2f; y = h / 2f } else { x = x.coerceIn(0f, w); y = y.coerceIn(0f, h) }
     }
 
+    /** The remote's sensitivity (2.1, see CursorSpeed): every move of the arrows is this share of what it was. */
+    var speedFactor = 1f
+
     /** Speed in dp per second after the arrow has been held [heldMs]: precise at first, quick after a second. */
-    fun speedDpPerSec(heldMs: Long = this.heldMs): Float = 160f + 900f * min(heldMs, RAMP_MS) / RAMP_MS
+    fun speedDpPerSec(heldMs: Long = this.heldMs): Float = (160f + 900f * min(heldMs, RAMP_MS) / RAMP_MS) * speedFactor
 
     fun jumpTo(nx: Float, ny: Float) { x = nx.coerceIn(0f, width); y = ny.coerceIn(0f, height) }
 
@@ -60,7 +63,7 @@ class CursorController(val density: Float) {
         held.add(d)
         if (wasIdle) heldMs = 0L
         // A short tap on an arrow still moves a visible little step, for fine positioning.
-        move(vx() * NUDGE_DP * density, vy() * NUDGE_DP * density, sink)
+        move(vx() * NUDGE_DP * speedFactor * density, vy() * NUDGE_DP * speedFactor * density, sink)
         return wasIdle
     }
 

@@ -108,6 +108,12 @@ class TvController(val enabled: Boolean, density: Float) {
     var cursorShape by mutableStateOf(CursorShape.PAW)
     var cursorSize by mutableStateOf(CursorSize.MEDIUM)
 
+    /** How far the remote's arrows move the cursor (2.1). */
+    var cursorSpeed: CursorSpeed
+        get() = cursorSpeedState
+        set(v) { cursorSpeedState = v; cursor.speedFactor = v.factor }
+    private var cursorSpeedState by mutableStateOf(CursorSpeed.NORMAL)
+
     /** The colour of the interface (the first of us's colour), which the plain arrow cursor wears. */
     var accent by mutableStateOf(app.couch.alhasapa.ui.theme.Palette.Red)
 
@@ -757,7 +763,8 @@ class TvController(val enabled: Boolean, density: Float) {
             is KbKey.Switch -> { layout = key.to; shift = false; nav.setRows(KbLayouts.rows(layout)); syncNav() }
             else -> {
                 val d = KbLayouts.delivery(key, shift) ?: return
-                typer(d)
+                // A field of the app's own takes the keys while it is there (2.1: the home's search; the result sheet's number).
+                textSink?.invoke(d) ?: typer(d)
                 preview = when (key) {
                     KbKey.Backspace -> preview.dropLast(1)
                     KbKey.Enter -> ""
