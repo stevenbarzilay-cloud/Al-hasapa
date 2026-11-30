@@ -57,7 +57,9 @@ fun Modifier.tvTarget(id: String?, label: String?, bring: Boolean, paint: Boolea
     val latest by rememberUpdatedState(onClick)
     var androidFocused by remember { mutableStateOf(false) }
     val remote = tv != null && tv.isFocused(myId)
-    val lit = remote || androidFocused
+    // On a TV only the remote's focus is the focus. Android's own, which the box puts on some button when a screen opens (the top
+    // left one) and which the remote never moves, lit that button too: "מוזיקה" over the TV's shelves stood red for no reason (2.2).
+    val lit = remote || (androidFocused && tv?.enabled != true)
     val requester = remember { BringIntoViewRequester() }
     val interactions = remember { MutableInteractionSource() }
     if (tv != null) DisposableEffect(tv, myId) { onDispose { tv.unregister(myId) } }

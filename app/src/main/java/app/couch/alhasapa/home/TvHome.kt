@@ -103,6 +103,10 @@ data class HomeCard(
     val look: CushionLook,
     /** Its site (2.1.1: a site that gathers several games is a filter of its own over the shelves). */
     val site: String = "",
+    /** One of our favourites (2.2: marked in the game's settings, on the phone). */
+    val fav: Boolean = false,
+    /** Not played for two weeks or more, or never (2.2: "מזמן לא שיחקנו"). */
+    val old: Boolean = false,
 )
 
 /** Everything the TV's home shows, built from the state, the catalogue and the pieces each time the state changes. */
@@ -133,6 +137,9 @@ data class HomeModel(
             val day = CouchState.dayKey(date)
             val pieceA = pieces.styleFor(state, "a")
             val pieceB = pieces.styleFor(state, "b")
+            val favs = state.optJSONObject("favs")
+            val last = HomeSearch.lastPlayed(state)
+            val oldBefore = CouchState.dayKey(date.minusDays(HomeSearch.OLD_DAYS))
             // The cushions are made here, once for a state: a press of the remote only moves the focus's thread from one to the next.
             fun card(g: app.couch.alhasapa.catalog.Game): HomeCard {
                 val category = Category.of(g.k, g.cat)
@@ -140,6 +147,7 @@ data class HomeModel(
                     id = g.id, title = g.n, kind = category.ownLabel?.takeIf { g.cat == category.id } ?: g.k, description = g.d,
                     siteName = catalog.siteOf(g)?.name.orEmpty(), played = CouchState.entry(state, day, g.id) != null,
                     category = category, look = CushionColors.look(g.id, pieceA.base, pieceB.base), site = g.s,
+                    fav = favs?.optBoolean(g.id) == true, old = last[g.id]?.let { it < oldBefore } ?: true,
                 )
             }
             // Only the games played on a TV (2.1: LinkedIn's are each played on our own phone).
@@ -166,7 +174,8 @@ data class HomeModel(
 private val Side = 48.dp
 
 /** A cushion: the demo's box of 232 by 150, at the size at which five and a bit stand side by side on a TV. */
-private val CushionHeight = 90.dp
+/** (2.2: 86, a little smaller than the 90 it was, so the two rows of filters have room and the home still fits one screen.) */
+private val CushionHeight = 86.dp
 private val CushionWidth = CushionHeight * (CushionArt.W / CushionArt.H)
 
 /** The room around a cushion for the threads it wears in focus, and the space between two cushions. */
@@ -179,16 +188,22 @@ private val ShelfHeight = ShelfTop + CushionHeight + Around * 2 + 5.dp
 
 private val LogoHeight = 38.dp
 /** (2.1: a little lower than it was, so the row of search and kinds has room and the home still fits one screen.) */
-private val PictureHeight = 86.dp
+private val PictureHeight = 64.dp
 
 const val CARD_PREFIX = "home-"
-/** The row of search and kinds over the shelves (2.1). */
+/** The search at the top (2.1; a bar of its own in the top line since 2.2), the on-screen keyboard, and clearing it. */
 const val SEARCH_ID = "home:search"
+const val KEYBOARD_ID = "home:keyboard"
 const val SEARCH_CLEAR_ID = "home:search-clear"
-const val KIND_PREFIX = "home:kind:"
-fun kindId(kind: String?) = KIND_PREFIX + (kind ?: "*")
-/** A site as a filter over the shelves (2.1.1), beside the kinds: it goes where a kind does. */
-fun siteFilter(site: String) = "site:$site"
+/** The filters over the shelves (2.2): a row of kinds, and a row of how we played them and of the sites that gather several games. */
+const val TOPIC_PREFIX = "home:topic:"
+const val STATUS_PREFIX = "home:status:"
+const val SITE_PREFIX = "home:site:"
+fun topicId(kind: String) = TOPIC_PREFIX + kind
+fun statusId(status: String) = STATUS_PREFIX + status
+fun siteId(site: String) = SITE_PREFIX + site
+/** The paw (the mouse) from the home with the remote alone (2.2). */
+const val PAW_ID = "home:paw"
 const val ACCOUNTS_ID = "home:accounts"
 const val MORE_ID = "home:more"
 const val INFO_ID = "home:info"
@@ -238,37 +253,46 @@ fun TvHome(
     onSettings: () -> Unit = {},
 ) {
     val tv = LocalTv.current
-    // Search and the kinds of game (2.1): what the two shelves show. Typed with the TV's keyboard or on the phone (its keyboard mode).
-    var kind by rememberSaveable { mutableStateOf<String?>(null) }
+    // Search and filters (2.1, 2.2): what the two shelves show. The search is typed on the phone (its keyboard mode) whenever the home
+    // is in front, or on the TV's own keyboard when it is asked for. Each row of filters holds one choice; a second press lets it go.
+    var topic by rememberSaveable { mutableStateOf<String?>(null) }
+    var site by rememberSaveable { mutableStateOf<String?>(null) }
+    var status by rememberSaveable { mutableStateOf<String?>(null) }
     val queryState = rememberSaveable { mutableStateOf("") }
     val query = queryState.value
     val folded = remember(query) { HomeSearch.fold(query.trim()) }
-    val tonight = remember(model.tonight, kind, folded) { model.tonight.filter { HomeSearch.matches(it, kind, folded) } }
-    val more = remember(model.more, kind, folded) { model.more.filter { HomeSearch.matches(it, kind, folded) } }
+    val filter = HomeFilter(topic, site, status, folded)
+    val tonight = remember(model.tonight, filter) { model.tonight.filter { HomeSearch.matches(it, filter) } }
+    val more = remember(model.more, filter) { model.more.filter { HomeSearch.matches(it, filter) } }
     val kinds = remember(model.tonight, model.more) { (model.tonight + model.more).map { it.kind }.filter(String::isNotBlank).distinct() }
     val tonightIds = remember(tonight) { tonight.map { cardId(it.id) } }
     val moreIds = remember(more) { more.map { cardId(it.id) } }
-    val pillIds = remember { listOf(ACCOUNTS_ID, MORE_ID, SETTINGS_ID, INFO_ID) }
-    val findIds = remember(kinds, model.families, query.isNotEmpty()) {
-        listOfNotNull(SEARCH_ID, SEARCH_CLEAR_ID.takeIf { query.isNotEmpty() }, kindId(null)) + model.families.map { kindId(siteFilter(it.first)) } + kinds.map { kindId(it) }
-    }
+    val pillIds = remember { listOf(ACCOUNTS_ID, MORE_ID, SETTINGS_ID, PAW_ID, INFO_ID) }
+    val searchIds = remember(query.isNotEmpty()) { listOfNotNull(SEARCH_ID, KEYBOARD_ID, SEARCH_CLEAR_ID.takeIf { query.isNotEmpty() }) }
+    val topicIds = remember(kinds) { kinds.map(::topicId) }
+    val filterIds = remember(model.families) { HomeSearch.STATUSES.map(::statusId) + model.families.map { siteId(it.first) } }
     val ok: (String) -> Unit = { id ->
         when {
             id == ACCOUNTS_ID -> onAccounts()
             id == MORE_ID -> onMore()
             id == INFO_ID -> onInfo()
             id == SETTINGS_ID -> onSettings()
-            id == SEARCH_ID -> tv?.openKeyboard()
+            id == PAW_ID -> tv?.togglePaw()
+            id == SEARCH_ID -> tv?.tell(app.couch.alhasapa.tv.TvHint.SEARCH)
+            id == KEYBOARD_ID -> tv?.openKeyboard()
             id == SEARCH_CLEAR_ID -> { queryState.value = ""; tv?.closeKeyboard(); tv?.focus(SEARCH_ID) }
-            id.startsWith(KIND_PREFIX) -> kind = id.removePrefix(KIND_PREFIX).takeIf { it != "*" }
+            id.startsWith(TOPIC_PREFIX) -> id.removePrefix(TOPIC_PREFIX).let { topic = if (topic == it) null else it }
+            id.startsWith(SITE_PREFIX) -> id.removePrefix(SITE_PREFIX).let { site = if (site == it) null else it }
+            id.startsWith(STATUS_PREFIX) -> id.removePrefix(STATUS_PREFIX).let { status = if (status == it) null else it }
             else -> onPlay(id.removePrefix(CARD_PREFIX))
         }
     }
     // The home's shape, for the remote: read when a key comes, so it is simply kept up to date. The focus begins on the shelf.
-    SideEffect { nav.rows = listOf(findIds, tonightIds, moreIds, pillIds); nav.onOk = ok; nav.startRow = 1 }
+    val rows = listOf(searchIds, topicIds, filterIds, tonightIds, moreIds, pillIds)
+    SideEffect { nav.rows = rows; nav.onOk = ok; nav.startRow = SHELF_ROW }
     if (tv != null) {
         DisposableEffect(tv, nav) {
-            nav.rows = listOf(findIds, tonightIds, moreIds, pillIds); nav.onOk = ok; nav.startRow = 1
+            nav.rows = rows; nav.onOk = ok; nav.startRow = SHELF_ROW
             tv.screenNav = nav
             tv.dockHidden = true
             // While the home is in front, what is typed (on the TV's keyboard or the phone) is the search's. Enter ends it: the keyboard
@@ -277,7 +301,7 @@ fun TvHome(
                 val next = HomeSearch.typed(queryState.value, d)
                 if (next == null) {
                     tv.closeKeyboard()
-                    (nav.rows.getOrNull(1)?.firstOrNull() ?: nav.rows.getOrNull(2)?.firstOrNull())?.let { tv.focus(it) }
+                    (nav.rows.getOrNull(SHELF_ROW)?.firstOrNull() ?: nav.rows.getOrNull(SHELF_ROW + 1)?.firstOrNull())?.let { tv.focus(it) }
                 } else queryState.value = next
             }
             onDispose { if (tv.screenNav === nav) tv.screenNav = null; tv.dockHidden = false; tv.textSink = null; tv.closeKeyboard() }
@@ -307,6 +331,7 @@ fun TvHome(
         MORE_ID to Detail(appName, stringResource(R.string.home_more_settings), stringResource(R.string.home_about_more)),
         INFO_ID to Detail(appName, stringResource(R.string.tv_info_title), stringResource(R.string.home_about_info)),
         SETTINGS_ID to Detail(appName, stringResource(R.string.home_tv_settings), stringResource(R.string.home_about_tv_settings)),
+        PAW_ID to Detail(appName, stringResource(R.string.home_paw), stringResource(R.string.home_about_paw)),
     )
     val said = remember { arrayOfNulls<Detail>(1) }
     val now = remember(focusedId, model) {
@@ -318,7 +343,7 @@ fun TvHome(
     val detail = now ?: said[0]
 
     // Everything fits a TV screen; on a smaller window the page scrolls to the row in focus.
-    val sections = remember { List(4) { BringIntoViewRequester() } }
+    val sections = remember { List(6) { BringIntoViewRequester() } }
     LaunchedEffect(focusRow) { if (focusRow != null) sections[focusRow].bringIntoView() }
     val wall = model.wall
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -328,13 +353,18 @@ fun TvHome(
                 // The wall: cream at the left, warming towards the two of us's colours at the right.
                 .drawBehind { drawRect(Brush.horizontalGradient(0f to WallLight, 0.8f to wall, 1f to wall)) }
                 .verticalScroll(rememberScrollState())
-                .padding(top = 12.dp, bottom = 12.dp),
+                .padding(top = 8.dp, bottom = 8.dp),
         ) {
-            Masthead(model)
+            Masthead(model, query, ok, Modifier.bringIntoViewRequester(sections[0]))
             Hero(detail, model)
-            FindRow(query, kind, kinds, model.families, ok, Modifier.bringIntoViewRequester(sections[0]))
-            val finding = kind != null || folded.isNotEmpty()
-            Column(Modifier.bringIntoViewRequester(sections[1])) {
+            FilterRow(kinds.map { Triple(topicId(it), it, topic == it) }, ok, Modifier.bringIntoViewRequester(sections[1]))
+            FilterRow(
+                HomeSearch.STATUSES.map { Triple(statusId(it), stringResource(statusLabel(it)), status == it) } +
+                    model.families.map { (id, name) -> Triple(siteId(id), name, site == id) },
+                ok, Modifier.bringIntoViewRequester(sections[2]), gapAfter = HomeSearch.STATUSES.size,
+            )
+            val finding = filter.any
+            Column(Modifier.bringIntoViewRequester(sections[3])) {
                 ShelfTitle(
                     stringResource(R.string.home_tonight),
                     (if (model.couch.isNotEmpty()) model.couch + " · " else "") + model.day + " · " + stringResource(R.string.home_progress, model.done, model.total) + " · " + stringResource(R.string.panel_points, model.points),
@@ -347,18 +377,21 @@ fun TvHome(
                 }
             }
             if (more.isNotEmpty()) {
-                Column(Modifier.bringIntoViewRequester(sections[2])) {
+                Column(Modifier.bringIntoViewRequester(sections[4])) {
                     ShelfTitle(stringResource(R.string.home_more), null)
                     Shelf(more, moreIds.indexOf(focusedId), onPlay)
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 8.dp).bringIntoViewRequester(sections[3]),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 4.dp).bringIntoViewRequester(sections[5]),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Pill(ACCOUNTS_ID, stringResource(R.string.home_accounts), onAccounts)
                 Pill(MORE_ID, stringResource(R.string.home_more_settings), onMore)
                 Pill(SETTINGS_ID, stringResource(R.string.home_tv_settings), onSettings)
+                // The paw (the mouse) with the remote alone, on the home too (2.2): on here, off here or with Back.
+                val pawOn = tv?.mode == app.couch.alhasapa.tv.InputMode.PAW
+                Pill(PAW_ID, stringResource(if (pawOn) R.string.home_paw_on else R.string.home_paw), { tv?.togglePaw() }, chosen = pawOn)
                 Pill(INFO_ID, stringResource(R.string.tv_info_title), onInfo)
                 Spacer(Modifier.width(4.dp))
                 // The phone's app and this one are built together: when one of them was left behind, say which (it is easy to miss).
@@ -384,10 +417,16 @@ private val Hairline = Color(0xFFAD8B7A)
 
 /** The top line: our logo at the right, the two of us and our pieces at the left, and a hairline under both. */
 @Composable
-private fun Masthead(model: HomeModel) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side).height(LogoHeight), verticalAlignment = Alignment.CenterVertically) {
+private fun Masthead(model: HomeModel, query: String, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(horizontal = Side).height(LogoHeight), verticalAlignment = Alignment.CenterVertically) {
         Picture(HomeArt.Picture.LOGO, LogoHeight, stringResource(R.string.app_name), Modifier.semantics { heading() })
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(24.dp))
+        // The search (2.2): a bar of its own, always there; typed on the phone, or on the TV's keyboard (⌨) when that is asked for.
+        SearchBar(query, Modifier.weight(1f)) { onPick(SEARCH_ID) }
+        Spacer(Modifier.width(8.dp))
+        Pill(KEYBOARD_ID, stringResource(R.string.home_keyboard), { onPick(KEYBOARD_ID) }, small = true, description = stringResource(R.string.home_keyboard_desc))
+        if (query.isNotEmpty()) { Spacer(Modifier.width(8.dp)); Pill(SEARCH_CLEAR_ID, stringResource(R.string.home_search_clear), { onPick(SEARCH_CLEAR_ID) }, small = true) }
+        Spacer(Modifier.width(24.dp))
         HomeClock()
         Spacer(Modifier.width(28.dp))
         Person(model.pieceA, model.nameA)
@@ -426,18 +465,19 @@ private fun Person(style: PieceStyle, name: String) {
  */
 @Composable
 private fun Hero(detail: Detail?, model: HomeModel) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 4.dp).height(PictureHeight), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 28.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // (2.2: a strip lower than it was, the two rows of filters under it.)
+    Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 2.dp).height(PictureHeight + 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 28.dp)) {
             Text(
-                detail?.kicker.orEmpty(), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1,
+                detail?.kicker.orEmpty(), fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_KICKER),
             )
             Text(
-                detail?.title.orEmpty(), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1,
+                detail?.title.orEmpty(), fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, letterSpacing = (-0.02).em, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_TITLE),
             )
             Text(
-                detail?.summary.orEmpty(), fontSize = 18.sp, lineHeight = 23.sp, color = Palette.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                detail?.summary.orEmpty(), fontSize = 15.sp, lineHeight = 18.sp, color = Palette.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_SUMMARY),
             )
         }
@@ -542,6 +582,7 @@ private fun Cushion(card: HomeCard, onClick: () -> Unit) {
     val tv = LocalTv.current
     val id = cardId(card.id)
     val played = stringResource(R.string.home_played)
+    val fav = stringResource(R.string.home_fav)
     // A long name gets two lines of smaller letters; the whole of it is in the description for a screen reader, and at the top of
     // the home while the cushion is in focus.
     val long = card.title.length > 14
@@ -559,12 +600,14 @@ private fun Cushion(card: HomeCard, onClick: () -> Unit) {
             .drawBehind {
                 val around = Around.toPx()
                 with(CushionArt) { cushion(card.look, card.category, card.played, Offset(around, around), CushionWidth.toPx() / CushionArt.W) }
+                // One of our favourites (2.2, marked in a game's settings on the phone): a small heart beside the symbol.
+                if (card.fav) heart(Offset(around + CushionWidth.toPx() * 0.72f, around + CushionHeight.toPx() * 0.33f), CushionHeight.toPx() * 0.12f)
             }
             // What a screen reader is told: the whole name (the cushion may have room for part of it), the kind of game (which the
             // cushion says with a symbol only), and that it was played. The drawing itself says nothing: it is decoration.
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                contentDescription = card.title + ", " + card.kind + if (card.played) ", $played" else ""
+                contentDescription = card.title + ", " + card.kind + (if (card.fav) ", $fav" else "") + if (card.played) ", $played" else ""
             },
     ) {
         Text(
@@ -576,40 +619,111 @@ private fun Cushion(card: HomeCard, onClick: () -> Unit) {
     }
 }
 
+/** A heart, drawn (never a missing letter): red, with a cream edge so it shows on any cushion. */
+private fun DrawScope.heart(c: Offset, s: Float) {
+    val p = androidx.compose.ui.graphics.Path().apply {
+        moveTo(c.x, c.y + s * 0.85f)
+        cubicTo(c.x - s * 1.6f, c.y - s * 0.1f, c.x - s * 0.75f, c.y - s * 1.3f, c.x, c.y - s * 0.45f)
+        cubicTo(c.x + s * 0.75f, c.y - s * 1.3f, c.x + s * 1.6f, c.y - s * 0.1f, c.x, c.y + s * 0.85f)
+        close()
+    }
+    drawPath(p, Palette.Cream, style = androidx.compose.ui.graphics.drawscope.Stroke(width = s * 0.45f))
+    drawPath(p, Palette.Red)
+}
+
+/** The search's bar at the top (2.2): what was typed, or how to type; a press of OK on it says how. */
+@Composable
+private fun SearchBar(query: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val tv = LocalTv.current
+    val lit = tv?.isFocused(SEARCH_ID) == true
+    val label = if (query.isEmpty()) stringResource(R.string.home_search_bar) else stringResource(R.string.home_search_for, query)
+    Box(
+        modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (query.isNotEmpty()) Palette.Card else Palette.Tint)
+            .tvTarget(SEARCH_ID, label, onClick)
+            .border(BorderStroke(1.dp, if (query.isNotEmpty()) Palette.Ink2 else Palette.Line2), RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp)
+            .testTag(SEARCH_BAR_TAG)
+            .semantics { role = Role.Button; contentDescription = label },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            label, fontSize = 16.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
+            color = if (lit) Palette.Cream else if (query.isEmpty()) Palette.Ink2 else Palette.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+const val SEARCH_BAR_TAG = "home:search-bar"
+
 /**
- * Over the shelves (2.1): the search (what was typed, or "search"; with a ✕ to clear it) and the kinds of game, "all" first. The kind
- * chosen is filled; the one in focus wears the red, as every button of the app does.
+ * A row of filters over the shelves (2.2): [items] are (id, label, chosen); one choice at a time, and a second press lets it go. Wider
+ * than the screen, the row slides along with the focus (each button brings itself into view). [gapAfter]: a little more room after
+ * that many, between two kinds of filter in one row.
  */
 @Composable
-private fun FindRow(query: String, kind: String?, kinds: List<String>, families: List<Pair<String, String>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
-    // Wider than the screen with all the kinds there are: the row slides along with the focus (each button brings itself into view).
+private fun FilterRow(items: List<Triple<String, String, Boolean>>, onPick: (String) -> Unit, modifier: Modifier = Modifier, gapAfter: Int = -1) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Side).padding(top = 6.dp),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Side).padding(top = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        val search = if (query.isEmpty()) stringResource(R.string.home_search) else stringResource(R.string.home_search_for, query)
-        Pill(SEARCH_ID, search, { onPick(SEARCH_ID) }, chosen = query.isNotEmpty(), small = true)
-        if (query.isNotEmpty()) Pill(SEARCH_CLEAR_ID, stringResource(R.string.home_search_clear), { onPick(SEARCH_CLEAR_ID) }, small = true)
-        Spacer(Modifier.width(6.dp))
-        Pill(kindId(null), stringResource(R.string.home_kind_all), { onPick(kindId(null)) }, chosen = kind == null, small = true)
-        // The sites that gather several games first (2.1.1), then the kinds.
-        for ((id, name) in families) { val f = siteFilter(id); Pill(kindId(f), name, { onPick(kindId(f)) }, chosen = kind == f, small = true) }
-        for (k in kinds) Pill(kindId(k), k, { onPick(kindId(k)) }, chosen = kind == k, small = true)
+        items.forEachIndexed { i, (id, label, chosen) ->
+            if (i == gapAfter && i > 0) Spacer(Modifier.width(14.dp))
+            Pill(id, label, { onPick(id) }, chosen = chosen, small = true)
+        }
     }
+}
+
+private fun statusLabel(status: String): Int = when (status) {
+    HomeSearch.LEFT -> R.string.home_status_left
+    HomeSearch.FAV -> R.string.home_status_fav
+    else -> R.string.home_status_old
+}
+
+/** The row of the shelf of the evening among the home's rows (search, kinds, how and where, the evening, the rest, the buttons). */
+const val SHELF_ROW = 3
+
+/** What the shelves show (2.2): a kind, a site, how we played it (see [HomeSearch.STATUSES]), and what was typed (already folded). */
+data class HomeFilter(val topic: String? = null, val site: String? = null, val status: String? = null, val q: String = "") {
+    val any: Boolean get() = topic != null || site != null || status != null || q.isNotEmpty()
 }
 
 const val FOUND_NONE_TAG = "home:found-none"
 
-/** What the home's search and kinds go by (2.1): a game's name, its words, its kind and its site; no case, accents or niqqud. */
+/** What the home's search and filters go by (2.1, 2.2): a game's name, its words, its kind and its site; no case, accents or niqqud. */
 object HomeSearch {
     private val MARKS = Regex("[\\u0591-\\u05C7\\u0300-\\u036f]")
 
+    /** How we played a game (2.2): not yet this evening, one of our favourites, not for two weeks or more. */
+    const val LEFT = "left"
+    const val FAV = "fav"
+    const val OLD = "old"
+    val STATUSES = listOf(LEFT, FAV, OLD)
+
+    /** "A long time": this many days or more since a game was last played (or never). */
+    const val OLD_DAYS = 14L
+
     fun fold(s: String): String = MARKS.replace(java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFKD), "")
 
-    /** [kind]: a kind of game, or a site ([siteFilter]); [q]: already folded. */
-    fun matches(card: HomeCard, kind: String?, q: String): Boolean =
-        (kind == null || (if (kind.startsWith("site:")) card.site == kind.removePrefix("site:") else card.kind == kind)) &&
-            (q.isEmpty() || fold(card.title + " " + card.description + " " + card.kind + " " + card.siteName).contains(q))
+    fun matches(card: HomeCard, f: HomeFilter): Boolean =
+        (f.topic == null || card.kind == f.topic) && (f.site == null || card.site == f.site) &&
+            when (f.status) { LEFT -> !card.played; FAV -> card.fav; OLD -> card.old; else -> true } &&
+            (f.q.isEmpty() || fold(card.title + " " + card.description + " " + card.kind + " " + card.siteName).contains(f.q))
+
+    /** The evening each game was last played on, together or alone (2.2), by its id. */
+    fun lastPlayed(state: JSONObject): Map<String, String> {
+        val out = HashMap<String, String>()
+        for (name in listOf("log", "solo")) {
+            val days = state.optJSONObject(name) ?: continue
+            for (day in days.keys()) {
+                val games = days.optJSONObject(day) ?: continue
+                for (id in games.keys()) if ((out[id] ?: "") < day) out[id] = day
+            }
+        }
+        return out
+    }
 
     /** [query] after the key [d]; null for Enter (the search is done). */
     fun typed(query: String, d: app.couch.alhasapa.tv.Delivery): String? = when (d) {
@@ -630,20 +744,20 @@ object HomeSearch {
 }
 
 @Composable
-private fun Pill(id: String, label: String, onClick: () -> Unit, chosen: Boolean = false, small: Boolean = false) {
+private fun Pill(id: String, label: String, onClick: () -> Unit, chosen: Boolean = false, small: Boolean = false, description: String = label) {
     val tv = LocalTv.current
     val lit = tv?.isFocused(id) == true
     Box(
         Modifier
-            .heightIn(min = if (small) 34.dp else 44.dp)
+            .heightIn(min = if (small) 30.dp else 40.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(if (chosen) Palette.Ink else Palette.Tint)
             .tvTarget(id, label, onClick)                       // in focus it takes the red, like every button of the app
             .border(BorderStroke(1.dp, Palette.Line2), RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp)
-            .semantics { role = Role.Button; contentDescription = label },
+            .padding(horizontal = if (small) 16.dp else 13.dp)
+            .semantics { role = Role.Button; contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = if (small) 15.sp else 17.sp, fontWeight = FontWeight.SemiBold, color = if (lit || chosen) Palette.Cream else Palette.Ink, maxLines = 1)
+        Text(label, fontSize = if (small) 14.sp else 16.sp, fontWeight = FontWeight.SemiBold, color = if (lit || chosen) Palette.Cream else Palette.Ink, maxLines = 1)
     }
 }

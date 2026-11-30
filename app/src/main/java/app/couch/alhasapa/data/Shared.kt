@@ -17,8 +17,11 @@ import org.json.JSONObject
 object Shared {
     const val GONE = "gone"
     const val STAMPS = "stamps"
-    /** Kept key by key (a game's id), each stamped: the library, our links, and (2.1) the games' difficulty and kind of result. */
-    val KEYED = listOf("prefs", "urls", "levels", "metrics")
+    /**
+     * Kept key by key (a game's id), each stamped: the library, our links, (2.1) the games' difficulty and kind of result, and (2.2) our
+     * favourites.
+     */
+    val KEYED = listOf("prefs", "urls", "levels", "metrics", "favs")
 
     private fun obj(o: JSONObject, k: String): JSONObject = o.optJSONObject(k) ?: JSONObject().also { o.put(k, it) }
     private fun t(e: JSONObject?): Long = e?.optLong("t", 0L) ?: 0L

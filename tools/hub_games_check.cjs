@@ -1,5 +1,5 @@
-// Real-Chromium check of the hub's games (2.1): the library's search (and what it finds beyond the shelf), a game's own settings (how
-// hard it is, how its result is read, its link), the points a level gives from the evening it was set on, LinkedIn's games kept off a TV,
+// Real-Chromium check of the hub's games (2.1): the library's search (and what it finds beyond the shelf), its filters in two rows and
+// our favourites (2.2), a game's own settings (how hard it is, how its result is read, its link), the points a level gives from the evening it was set on, LinkedIn's games kept off a TV,
 // and a score in thousands read and shown with its commas. Needs `playwright`.
 //   node tools/hub_games_check.cjs
 const { chromium } = require('playwright');
@@ -62,17 +62,56 @@ server.listen(0, '127.0.0.1', async () => {
     ok(await page.evaluate(() => document.querySelector('#libList .coda b').textContent.includes('לא מצאנו')), 'nothing found is said');
     await page.fill('#libq', '');
     ok((await rows(page)).length === all.length + 1, 'cleared: the whole library, Waffle in it');
-    // 2.1.1: the sites that gather several games are filters too, right after "all" and "not yet".
+    // 2.2: two rows of filters: the topics; then how we played a game and the sites (2.1.1). One of each, a second press lets it go.
     await page.fill('#libq', '');
-    const chips = await page.evaluate(() => [...document.querySelectorAll('.filters [data-filter]')].map(b => b.dataset.filter));
-    ok(JSON.stringify(chips.slice(2, 6)) === JSON.stringify(['site:nyt', 'site:hz', 'site:dl', 'site:lg']), 'the four sites follow "all" and "not yet": ' + chips.slice(2, 6).join(','));
+    const chipRows = await page.evaluate(() => [...document.querySelectorAll('.lib-head .filters')].map(r => [...r.querySelectorAll('[data-filter]')].map(b => b.dataset.filter)));
+    ok(chipRows.length === 2, 'two rows of filters');
+    ok(chipRows[0].length > 4 && chipRows[0].every(v => !v.includes(':')) && chipRows[0].includes('היגיון'), 'the first: the topics (' + chipRows[0].join(',') + ')');
+    ok(JSON.stringify(chipRows[1]) === JSON.stringify(['st:left', 'st:fav', 'st:old', 'site:nyt', 'site:hz', 'site:dl', 'site:lg']), 'the second: how we played, then the four sites: ' + chipRows[1].join(','));
+    ok(!(await page.evaluate(() => [...document.querySelectorAll('.lib-head .f')].some(b => b.textContent.trim() === 'הכול'))), 'no "all" chip: nothing chosen is all');
     await page.click('.filters [data-filter="site:dl"]'); await page.waitForTimeout(100);
     found = await rows(page);
     ok(found.length === 7 && found.every(id => id.startsWith('dialed')), "Dialed: all of its seven games, and only them (" + found.join(',') + ')');
     await page.click('.filters [data-filter="site:lg"]'); await page.waitForTimeout(100);
     found = await rows(page);
-    ok(JSON.stringify(found) === JSON.stringify(['moreless', 'wordless', 'songless', 'clueless', 'guessless']), 'More/Less games: its five (' + found.join(',') + ')');
-    await page.click('.filters [data-filter="all"]'); await page.waitForTimeout(100);
+    ok(JSON.stringify(found) === JSON.stringify(['moreless', 'wordless', 'songless', 'clueless', 'guessless']), 'More/Less games: its five, in Dialed\'s place (' + found.join(',') + ')');
+    // The row stays where it was scrolled to when a chip in it is pressed (it is drawn again).
+    const sl = await page.evaluate(() => { const r = document.querySelectorAll('.lib-head .filters')[1]; r.scrollLeft = -(r.scrollWidth - r.clientWidth); const before = r.scrollLeft;
+      r.querySelector('[data-filter="site:lg"]').click(); return [before, document.querySelectorAll('.lib-head .filters')[1].scrollLeft]; });
+    ok(sl[0] !== 0 && sl[0] === sl[1], 'the row stays where it was scrolled to: ' + sl.join(' → '));
+    ok((await rows(page)).length === all.length + 1, 'pressed again: let go, the whole library');
+    ok(await page.evaluate(() => [...document.querySelectorAll('.lib-head .f')].every(b => b.getAttribute('aria-pressed') === 'false')), 'and nothing is chosen');
+    // How we played: not yet tonight, together with a site.
+    await page.evaluate(() => { state.log[TODAY()] = { wordle: { w: '', t: 1 } }; save(); render(); });
+    await page.click('.filters [data-filter="site:nyt"]'); await page.waitForTimeout(80);
+    await page.click('.filters [data-filter="st:left"]'); await page.waitForTimeout(100);
+    found = await rows(page);
+    const sitesOf = ids => page.evaluate(ids => ids.map(id => byId[id].s + '/' + byId[id].k), ids);
+    ok(found.length === 5 && !found.includes('wordle') && (await sitesOf(found)).every(x => x.startsWith('nyt/')), 'NYT\'s, not yet tonight: its other five (' + found.join(',') + ')');
+    await page.click('.filters [data-filter="site:nyt"]'); await page.waitForTimeout(80);
+    // Favourites: none yet says how to mark one; ♥ in a game's settings, and the filter has it.
+    await page.click('.filters [data-filter="st:fav"]'); await page.waitForTimeout(100);
+    ok((await rows(page)).length === 0 && await page.evaluate(() => document.querySelector('#libList .coda b').textContent.includes('עוד אין לנו מועדפים')), 'no favourites yet: it says how to mark one');
+    await page.click('.filters [data-filter="st:fav"]'); await page.waitForTimeout(100);
+    await page.click('.row[data-id="wordle"] [data-act="gamecfg"]'); await page.waitForTimeout(120);
+    ok(await page.evaluate(() => document.getElementById('cfgFav').getAttribute('aria-pressed') === 'false'), 'not a favourite until marked');
+    await page.click('#cfgFav'); await page.click('#cfgSave'); await page.waitForTimeout(150);
+    ok(await page.evaluate(() => state.favs && state.favs.wordle === true), 'marked: kept among our favourites');
+    ok(await page.evaluate(() => !!document.querySelector('.row[data-id="wordle"] .nm .fav')), 'its row has a heart');
+    await page.click('.filters [data-filter="st:fav"]'); await page.waitForTimeout(100);
+    ok(JSON.stringify(await rows(page)) === JSON.stringify(['wordle']), 'favourites: Wordle alone');
+    // A long time: two weeks or more since we last played it, together or alone, or never.
+    await page.evaluate(() => { const k = key(daysAgo(20)), r = key(daysAgo(3)); state.log[k] = { connections: { w: '', t: 1 } }; state.log[r] = { strands: { w: '', t: 1 } };
+      state.solo = { [r]: { mini: { a: { v: 1, max: 6, t: 1 } } } }; save(); render(); });
+    await page.click('.filters [data-filter="st:old"]'); await page.waitForTimeout(100);
+    found = await rows(page);
+    ok(found.includes('connections') && found.includes('pips') && !found.includes('strands') && !found.includes('wordle') && !found.includes('mini'),
+      'not for a long time: Connections (20 days) and Pips (never); not Strands (3 days), Wordle (tonight) or the Mini (alone, 3 days ago): ' + found.length);
+    await page.click('.filters [data-filter="מילים"]'); await page.waitForTimeout(100);
+    found = await rows(page);
+    ok(found.includes('connections') && !found.includes('pips') && (await sitesOf(found)).every(x => x.endsWith('/מילים')), 'with a topic too: words, not for a long time (' + found.join(',') + ')');
+    await page.click('.filters [data-filter="מילים"]'); await page.click('.filters [data-filter="st:old"]'); await page.waitForTimeout(100);
+    ok((await rows(page)).length === all.length + 1, 'both let go: the whole library');
     // With a kind chosen, the search looks within it.
     await page.click('.filters [data-filter="היגיון"]'); await page.waitForTimeout(100);
     await page.fill('#libq', 'q');

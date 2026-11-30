@@ -177,7 +177,7 @@ class MainActivityTvTest {
         launch()
         val before = rule.onNodeWithText("המדף של הערב").fetchSemanticsNode().boundsInWindow
         val logoBefore = rule.onNode(hasContentDescription("על הספה שלנו")).fetchSemanticsNode().boundsInWindow
-        // Down to the buttons at the foot, two to the left: "התאמה לטלוויזיה"; OK opens the settings on the picture's "smaller".
+        // Down to the buttons at the foot, two to the left: "גדלים וסמן"; OK opens the settings on the picture's "smaller".
         remote(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
         rule.onNodeWithText("גודל התמונה").assertIsDisplayed()
         repeat(5) { remote(android.view.KeyEvent.KEYCODE_DPAD_CENTER) }
@@ -229,7 +229,8 @@ class MainActivityTvTest {
     fun theInformationPanelOpensFromTheHomeWithTheRemote() {
         CrashReport.clear(context); Flight.acknowledgePrevious()
         launch()
-        remote(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        // (2.2: the paw's button stands between the sizes and the information.)
+        remote(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
         rule.onNodeWithText("אם משהו לא עובד", substring = true).assertIsDisplayed()
         rule.onNodeWithText("app ", substring = true).assertIsDisplayed()
         remote(android.view.KeyEvent.KEYCODE_BACK)

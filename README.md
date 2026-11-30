@@ -8,7 +8,7 @@ Single user, sideloaded, no Play Store. The product brief is in `docs/HANDOFF-PR
 prototype that is the source of truth for look, copy, catalog and scoring is in `couch-artifact/`
 (left untouched). The app's own copy of the hub is in `app/src/main/assets/hub/`.
 
-**Version 2.1.1.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
+**Version 2.2.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
 merge), the isolated game player with persistent logins (NYT, Haaretz, and a separate LinkedIn login for each of us), the
 accounts screen, "who plays?" for head-to-head games, per-site TV display profiles, result capture (the game's own
 Share / Copy, a native result sheet, an Android share target), a once-per-evening Do Not Disturb nudge while casting,
@@ -50,6 +50,28 @@ device in the build environment); see "Check on the phone" below for exactly wha
   Less games" (More/Less at its own page now, Wordless, Songless, Clueless, Guessless); `CatalogUpdate` revision 4 forgets a
   "no" or "later" for any of them, once. What Guessless is could not be found from here: its line says only that it is
   Lessgames' daily guessing game, and its result is counted as played (its kind of result can be set in its settings).
+
+**2.2 (another evening of tests).**
+
+- **The TV's home**: the search's bar is at the top, in the row of the logo and the clock, and stays there while the shelves move;
+  it opens no keyboard by itself (what is typed on the phone, in its keyboard mode, goes to it), "⌨" beside it opens the TV's
+  keyboard for whoever wants it, and "✕" clears. Under it, two rows of filters: the topics; then how we played a game ("עוד לא
+  שיחקנו הערב", "♥ מועדפים", "מזמן לא שיחקנו": two weeks or more since we last played it, together or alone, or never) and the
+  sites. One of each at a time, all of them together; a second press lets it go ("הכול" is gone: nothing chosen is everything).
+  A favourite has a small heart on its cushion. At the foot, "🐾 עכבר בשלט" turns the paw on from the home, without the phone
+  (Back turns it off), and "גדלים וסמן" opens the TV's settings (the picture's and the writing's size, the cursor's shape and
+  size, the remote's sensitivity).
+- **"מוזיקה" in red, for no reason**: Android's own first focus was painted as if the remote had put it there (`tvTarget`). On a
+  TV only the remote's focus is painted now.
+- **Favourites** (`state.favs`): "♥" in a game's settings (the ⚙ after its name) on the phone. Kept key by key and stamped, so
+  they travel between the devices like the library (`Shared.KEYED`), through the relay and the backup.
+- **The phone's library**: the same two rows of filters, one of each, a second press lets go, and a row keeps where it was
+  scrolled to when a chip in it is pressed; a heart after a favourite's name.
+- **In a game on the TV**: the dock's controls in two groups (`DockGroup`): "תצוגה" (zoom, phone-shaped or wide, the slim frame,
+  putting the frame away) and "שליטה" (the paw or the remote's own navigation from button to button, one of the two; the
+  keyboard; the cursor's settings and the sizes). One open at a time, its controls under both, closed at first; the one left
+  open is open in the next game. Slim, the two stand one under the other, each group's icons under its own.
+- `tools/hub_games_check.cjs` runs the two rows, letting go, favourites and "a long time" in Chromium.
 
 Results (`results/`):
 

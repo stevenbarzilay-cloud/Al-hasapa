@@ -379,7 +379,12 @@ class TvPreviewTest {
         c.dockExtras = { slim -> PlayerTvDock(slim, c, data, actions) }
         rule.setContent { AlHasapaTheme { TvLayer(c) { Box(Modifier.fillMaxSize().background(Palette.Cream)) } } }
         save("tv-player-dock-full.png")
-        c.toggleSlim()
+        // The two groups (2.2), each open in turn.
+        rule.runOnIdle { c.toggleDockGroup(DockGroup.DISPLAY) }
+        save("tv-player-dock-display.png")
+        rule.runOnIdle { c.toggleDockGroup(DockGroup.CONTROL) }
+        save("tv-player-dock-control.png")
+        rule.runOnIdle { c.toggleDockGroup(DockGroup.DISPLAY); c.toggleSlim() }
         save("tv-player-dock-slim.png")
     }
 

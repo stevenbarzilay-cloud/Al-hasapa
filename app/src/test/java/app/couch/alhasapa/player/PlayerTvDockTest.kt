@@ -14,6 +14,7 @@ import app.couch.alhasapa.CouchApp
 import app.couch.alhasapa.R
 import app.couch.alhasapa.data.CouchState
 import app.couch.alhasapa.tv.Delivery
+import app.couch.alhasapa.tv.InputMode
 import app.couch.alhasapa.remote.TypedKeys
 import app.couch.alhasapa.results.SAVE_ID
 import java.time.LocalDate
@@ -32,7 +33,10 @@ import app.couch.alhasapa.data.Note
 import app.couch.alhasapa.data.Person
 import app.couch.alhasapa.data.Couple
 
-/** The game's frame on a television: ONE dock at the left edge (clock, score, zoom, shape, frame, paw, keyboard, menu, back, result, "we played"). */
+/**
+ * The game's frame on a television: ONE dock at the left edge (clock, score; the display's group: zoom, shape, frame; the control's
+ * group: paw or remote, keyboard, the cursor's settings; menu, back, result, "we played").
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [37], application = CouchApp::class, qualifiers = "w960dp-h540dp-television-xhdpi")
 class PlayerTvDockTest {
@@ -51,23 +55,58 @@ class PlayerTvDockTest {
     private fun button(desc: String) = rule.onNode(hasContentDescription(desc))
     private fun str(id: Int) = context.getString(id)
     private fun slimSaved() = context.getSharedPreferences("tv", Context.MODE_PRIVATE).getBoolean("slim", false)
+    private fun open(group: Int) { button(str(group)).performClick(); rule.waitForIdle() }
 
     @Test
-    fun theDockCarriesTheClockTheScoreAndEveryControlTheGameNeeds() {
+    fun theDockCarriesTheClockTheScoreAndEveryControlTheGameNeedsInTwoGroups() {
         launch()
         rule.onNodeWithText(context.getString(R.string.panel_points_short, 0)).assertIsDisplayed()
-        rule.onNodeWithText("100%").assertIsDisplayed()
-        for (id in listOf(R.string.display_zoom_in, R.string.display_zoom_out, R.string.bar_mode_desc, R.string.tv_frame_slim, R.string.tv_paw_off, R.string.tv_keyboard_open, R.string.menu_open, R.string.player_back))
-            button(str(id)).assertIsDisplayed()
+        // The two groups (2.2), closed at first: their controls are not drawn yet.
+        button(str(R.string.dock_display_desc)).assertIsDisplayed(); button(str(R.string.dock_control_desc)).assertIsDisplayed()
+        button(str(R.string.display_zoom_in)).assertDoesNotExist(); button(str(R.string.tv_paw_off)).assertDoesNotExist()
+        for (id in listOf(R.string.menu_open, R.string.player_back)) button(str(id)).assertIsDisplayed()
         rule.onNodeWithText(str(R.string.player_result)).assertIsDisplayed()
         rule.onNodeWithText(str(R.string.player_played)).assertIsDisplayed()
+        // "תצוגה": zoom, phone-shaped or wide, the slim frame, and putting the frame away.
+        open(R.string.dock_display_desc)
+        rule.onNodeWithText("100%").assertIsDisplayed()
+        for (id in listOf(R.string.display_zoom_in, R.string.display_zoom_out, R.string.bar_mode_desc, R.string.tv_frame_slim, R.string.tv_frame_hide))
+            button(str(id)).assertIsDisplayed()
+        // "שליטה": the paw or the remote's own navigation, the keyboard, the cursor's settings; the other group closes.
+        open(R.string.dock_control_desc)
+        for (id in listOf(R.string.tv_paw_off, R.string.tv_nav_choose, R.string.tv_keyboard_open, R.string.tv_cursor_settings))
+            button(str(id)).assertIsDisplayed()
+        button(str(R.string.display_zoom_in)).assertDoesNotExist()
+        // A second press closes it.
+        open(R.string.dock_control_desc)
+        button(str(R.string.tv_paw_off)).assertDoesNotExist()
         // ...and the phone's bars and side panels are not drawn around the game.
         rule.onNodeWithText("על הספה שלנו").assertDoesNotExist()
     }
 
     @Test
-    fun zoomIsOnePressAwayAndIsKeptForTheSite() {
+    fun theOpenGroupIsKeptForTheNextGameAndTheRemoteTakesOverFromThePaw() {
         launch()
+        open(R.string.dock_control_desc)
+        org.junit.Assert.assertEquals("control", context.getSharedPreferences("tv", Context.MODE_PRIVATE).getString("dock_group", null))
+        scenario!!.close(); launch()
+        button(str(R.string.tv_paw_off)).assertIsDisplayed()
+        // The paw on, then the remote's own navigation again: one of the two at a time.
+        button(str(R.string.tv_paw_off)).performClick(); rule.waitForIdle()
+        scenario!!.onActivity { org.junit.Assert.assertEquals(InputMode.PAW, it.remote.mode) }
+        button(str(R.string.tv_paw_on)).assertIsDisplayed()
+        button(str(R.string.tv_nav_choose)).performClick(); rule.waitForIdle()
+        scenario!!.onActivity { org.junit.Assert.assertEquals(InputMode.NAV, it.remote.mode) }
+        button(str(R.string.tv_paw_off)).assertIsDisplayed()
+        // Closed, it stays closed.
+        open(R.string.dock_control_desc)
+        org.junit.Assert.assertNull(context.getSharedPreferences("tv", Context.MODE_PRIVATE).getString("dock_group", null))
+    }
+
+    @Test
+    fun zoomIsInTheDisplaysGroupAndIsKeptForTheSite() {
+        launch()
+        open(R.string.dock_display_desc)
         button(str(R.string.display_zoom_in)).performClick(); rule.waitForIdle()
         rule.onNodeWithText("110%").assertIsDisplayed()
         button(str(R.string.display_zoom_out)).performClick(); button(str(R.string.display_zoom_out)).performClick(); rule.waitForIdle()
@@ -91,6 +130,7 @@ class PlayerTvDockTest {
     fun theFrameCanBeMadeSlimAndTheChoiceIsRemembered() {
         launch()
         assertFalse(slimSaved())
+        open(R.string.dock_display_desc)
         button(str(R.string.tv_frame_slim)).performClick(); rule.waitForIdle()
         assertTrue("remembered for the next time", slimSaved())
         // Slim keeps only the controls: the words and the score go, the buttons (and zoom) stay.
@@ -107,6 +147,7 @@ class PlayerTvDockTest {
     @Test
     fun theSwitchBetweenPhoneShapedAndWideIsInTheDock() {
         launch()
+        open(R.string.dock_display_desc)
         val before = app.repo.snapshot().optJSONObject("displays")?.toString()
         button(str(R.string.bar_mode_desc)).performClick(); rule.waitForIdle()
         assertTrue("the shape was saved for the site", app.repo.snapshot().optJSONObject("displays")?.toString() != before)
@@ -124,30 +165,32 @@ class PlayerTvDockTest {
     fun aGameCanHaveTheWholeScreenAndBackBringsTheFrameBack() {
         context.getSharedPreferences("tv", Context.MODE_PRIVATE).edit().clear().commit()
         launch()
+        open(R.string.dock_display_desc)
         button(str(R.string.tv_frame_hide)).performClick(); rule.waitForIdle()
-        button(str(R.string.tv_paw_off)).assertDoesNotExist()
+        button(str(R.string.dock_display_desc)).assertDoesNotExist()
         rule.onNodeWithText(str(R.string.player_played)).assertDoesNotExist()
         rule.onNodeWithText(str(R.string.tv_hint_frame_hidden)).assertIsDisplayed()
         assertTrue("remembered for this game", context.getSharedPreferences("tv", Context.MODE_PRIVATE).getBoolean("frame-hidden:wordle", false))
         // Back: the frame comes back and the game stays open.
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle()
-        button(str(R.string.tv_paw_off)).assertIsDisplayed()
+        button(str(R.string.dock_display_desc)).assertIsDisplayed()
         scenario!!.onActivity { assertFalse(it.isFinishing) }
         assertFalse(context.getSharedPreferences("tv", Context.MODE_PRIVATE).getBoolean("frame-hidden:wordle", true))
         // Hidden again and the game closed: the next time it opens with the whole screen.
         button(str(R.string.tv_frame_hide)).performClick(); rule.waitForIdle()
         scenario!!.close()
         launch()
-        button(str(R.string.tv_paw_off)).assertDoesNotExist()
+        button(str(R.string.dock_display_desc)).assertDoesNotExist()
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle()
-        button(str(R.string.tv_paw_off)).assertIsDisplayed()
+        button(str(R.string.dock_display_desc)).assertIsDisplayed()
     }
 
     @Test
     fun theTvsSettingsOpenFromTheDockAndAreKept() {
         context.getSharedPreferences("tv", Context.MODE_PRIVATE).edit().clear().commit()
         launch()
-        button(str(R.string.tv_settings_open)).performClick(); rule.waitForIdle()
+        open(R.string.dock_control_desc)
+        button(str(R.string.tv_cursor_settings)).performClick(); rule.waitForIdle()
         rule.onNodeWithText(str(R.string.tvset_title)).assertIsDisplayed()
         rule.onNodeWithText(str(R.string.tvset_picture)).assertIsDisplayed()
         rule.onNode(hasContentDescription("עכבר")).performClick(); rule.waitForIdle()

@@ -21,8 +21,14 @@ enum class InputMode { NAV, PAW }
 /** Where the focus ring is: in the page (the game, the hub), or on one of the app's own buttons. */
 enum class Zone { PAGE, NATIVE }
 
+/** The two groups of a game's controls in the dock (2.2): how the game is shown, and how it is played. */
+enum class DockGroup(val id: String) {
+    DISPLAY("display"), CONTROL("control");
+    companion object { fun of(id: String?): DockGroup? = entries.firstOrNull { it.id == id } }
+}
+
 /** A short message shown on screen when the way of controlling things changes or something is worth knowing. */
-enum class TvHint { PAW_ON, NAV_ON, NO_TARGETS, TYPE, PHONE, PHONE_PAW, FRAME_HIDDEN, RESULT_READY, PLAYED_AUTO, PHONE_TOUCH }
+enum class TvHint { PAW_ON, NAV_ON, NO_TARGETS, TYPE, PHONE, PHONE_PAW, FRAME_HIDDEN, RESULT_READY, PLAYED_AUTO, PHONE_TOUCH, SEARCH }
 
 /**
  * A screen of the app's own laid over the content (the arrows stay on the app's buttons while it is up): the information for fixing a
@@ -86,6 +92,13 @@ class TvController(val enabled: Boolean, density: Float) {
     var onSlimChanged: (Boolean) -> Unit = {}
 
     fun toggleSlim() { slim = !slim; onSlimChanged(slim) }
+
+    /** Which of a game's two groups of controls is open in the dock (2.2), or neither: one at a time, kept from game to game. */
+    var dockGroup by mutableStateOf<DockGroup?>(null)
+    var onDockGroupChanged: (DockGroup?) -> Unit = {}
+
+    /** Opens [g] (closing the other), or closes it when it is the one open. */
+    fun toggleDockGroup(g: DockGroup) { dockGroup = if (dockGroup == g) null else g; onDockGroupChanged(dockGroup) }
 
     /** What a screen adds to the dock (the player puts the clock, the score and the game's controls there). */
     var dockExtras by mutableStateOf<(@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(slim: Boolean) -> Unit)?>(null)
@@ -505,6 +518,9 @@ class TvController(val enabled: Boolean, density: Float) {
 
     private fun say(h: TvHint) { hint = h; handler.removeCallbacks(hintClear); handler.postDelayed(hintClear, HINT_MS) }
 
+    /** A few words at the top, for a screen of the app's own (2.2: how the home's search is typed). */
+    fun tell(h: TvHint) = say(h)
+
     private val ticker = object : Runnable {
         override fun run() {
             if (!cursor.moving) return
@@ -694,6 +710,8 @@ class TvController(val enabled: Boolean, density: Float) {
     // ---- the paw: arrows move a free cursor, OK taps, holding OK drags ----
 
     private fun handlePawKey(e: KeyEvent): Boolean {
+        // On the home (2.2: the paw can be turned on there with the remote alone), Back turns it off again, rather than leaving the app.
+        if (e.keyCode == KeyEvent.KEYCODE_BACK && screenNav != null) { if (e.action == KeyEvent.ACTION_UP) togglePaw(); return true }
         val dir = dirOf(e.keyCode)
         if (dir != null) {
             cursorVisible = true

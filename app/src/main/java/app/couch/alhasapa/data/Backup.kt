@@ -96,6 +96,7 @@ object Backup {
         mergeMissing(local, incoming, "prefs")
         mergeMissing(local, incoming, "levels")
         mergeMissing(local, incoming, "metrics")
+        mergeMissing(local, incoming, "favs")
         mergeMissing(local, incoming, "urls")
         mergeMissing(local, incoming, "displays")
         // our own games: the union, local first (an id that exists on both sides stays as it is here)

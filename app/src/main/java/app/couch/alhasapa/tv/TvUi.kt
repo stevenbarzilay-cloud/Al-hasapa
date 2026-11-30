@@ -384,6 +384,7 @@ private fun HintPill(c: TvController, modifier: Modifier) {
         TvHint.RESULT_READY -> stringResource(R.string.tv_hint_result_ready)
         TvHint.PLAYED_AUTO -> stringResource(R.string.tv_hint_played_auto)
         TvHint.PHONE_TOUCH -> stringResource(R.string.tv_hint_phone_touch)
+        TvHint.SEARCH -> stringResource(R.string.tv_hint_search)
         null -> null
     }
     AnimatedVisibility(visible = text != null, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {

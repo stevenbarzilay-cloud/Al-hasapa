@@ -251,6 +251,8 @@ img{max-width:100%;height:auto;display:block}
 .f{flex:none;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);font-weight:500;font-size:.85em;color:var(--ink-2)}
 .f:hover{color:var(--ink)}
 .f[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--cream)}
+.lib-head .filters{flex:1 1 100%;min-width:0}
+.fsep{flex:none;width:1px;align-self:stretch;margin:5px 5px;background:var(--line-2)}
 .groups{display:grid;grid-template-columns:1fr;column-gap:44px}
 @media (min-width:1100px){.groups{grid-template-columns:1fr 1fr}}
 .group{margin-top:16px}
@@ -289,6 +291,7 @@ img{max-width:100%;height:auto;display:block}
 .both .pc:last-child{margin-inline-start:-5px}
 .nm b .cfg{display:inline-grid;place-items:center;width:28px;height:28px;margin-inline-start:4px;vertical-align:middle;border-radius:50%;color:var(--ink-2);opacity:.75}
 .nm b .cfg:hover,.nm b .cfg:focus-visible{opacity:1;background:var(--tint);color:var(--ink)}
+.nm b .fav{display:inline;margin-inline-start:6px;color:var(--red);font-size:.9em}
 .nm b .lvl{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:var(--tint);color:var(--ink-2);font-size:.72em;font-weight:600;vertical-align:middle}
 .lvls{margin:4px 0 2px}
 .rm{position:absolute;top:50%;inset-inline-start:-36px;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;color:var(--ink-2);opacity:0;display:grid;place-items:center}
@@ -561,7 +564,7 @@ function loadState(){
   return Object.assign(DEFAULT_STATE(),readLocal()||{});
 }
 state=loadState();
-let view="lib", filter="all";
+let view="lib", fTopic=null, fStatus=null, fSite=null;
 function reloadState(){state=loadState();applyTheme();render()}
 /* The app calls this when it comes back to the front, after something else (the player) may have changed the state. */
 /* Not while a sheet is open, nor while something is being typed on the settings page (1.12: what the TV or the other phone changed
@@ -889,7 +892,7 @@ function rowHTML(g){
   return `<li class="row ${done?"done":""} ${duel?"is-duel":""}" data-id="${g.id}">
     <button class="rm" data-act="remove" aria-label="להוריד את ${esc(g.n)} מהספה" title="להוריד מהספה"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     <span class="sym" title="${esc(g.k)}">${sym(g.k)}</span>
-    <span class="nm"><b>${esc(g.n)}${!duel&&levelOn(g.id,t)>1?`<span class="lvl">${LEVEL_NAMES[levelOn(g.id,t)-1]} ×${LEVEL_W[levelOn(g.id,t)-1]}</span>`:""}<button class="cfg" type="button" data-act="gamecfg" aria-label="הגדרות המשחק ${esc(g.n)}" title="הגדרות המשחק">${GEAR}</button></b><span>${esc(g.d)}</span></span>
+    <span class="nm"><b>${esc(g.n)}${isFav(g.id)?`<span class="fav" role="img" aria-label="מועדף" title="מועדף">♥</span>`:""}${!duel&&levelOn(g.id,t)>1?`<span class="lvl">${LEVEL_NAMES[levelOn(g.id,t)-1]} ×${LEVEL_W[levelOn(g.id,t)-1]}</span>`:""}<button class="cfg" type="button" data-act="gamecfg" aria-label="הגדרות המשחק ${esc(g.n)}" title="הגדרות המשחק">${GEAR}</button></b><span>${esc(g.d)}</span></span>
     <span class="extra">${extra}</span>
     ${tick}
     <button class="btn primary sm play" type="button" data-play="${g.id}">${done&&!duel?"שוב":"לשחק"}</button>
@@ -917,13 +920,19 @@ function renderHome(){
         <a class="to-lib" href="#lib">לכל הספרייה ↓</a>
       </div></div>`;
   const kinds=KINDS.filter(k=>lib.some(g=>g.k===k));
-  /* The sites that gather several games of their own (2.1.1: NYT, Haaretz, Dialed, More/Less), before the kinds. */
+  /* The sites that gather several games of their own (2.1.1: NYT, Haaretz, Dialed, More/Less). */
   const fams=Object.keys(SITES).filter(s=>SITES[s].family&&lib.some(g=>g.s===s));
-  const chips=[["all","הכול"],["left","עוד לא"],...fams.map(s=>["site:"+s,SITES[s].name]),...kinds.map(k=>[k,k])];
+  /* Two rows (2.2): the topics; then how we played a game and the sites. One of each at a time, all of them together; a second press on
+     the chosen one lets it go. */
+  const chip=(v,l,on)=>`<button class="f" type="button" data-filter="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
+  const rowA=kinds.map(k=>chip(k,k,fTopic===k)).join("");
+  const rowB=STATUSES.map(([v,l])=>chip("st:"+v,l,fStatus===v)).join("")+(fams.length?`<span class="fsep" aria-hidden="true"></span>`:"")+
+    fams.map(x=>chip("site:"+x,SITES[x].name,fSite===x)).join("");
   document.getElementById("v-home").innerHTML=`${soloNews()}<div class="tonight">${feat}${side}</div>
     <div class="lib-head" id="lib"><h2>הספרייה</h2><span class="help">${lib.length} משחקים</span><button class="tbtn" type="button" data-act="accounts">החשבונות</button><button class="tbtn" type="button" data-act="urls">הקישורים שלנו</button>
       <input id="libq" class="libq" type="search" enterkeyhint="search" placeholder="חיפוש משחק" aria-label="חיפוש משחק בספרייה ובמאגר" autocomplete="off" spellcheck="false" value="${esc(libQuery)}">
-      <div class="filters" role="group" aria-label="סינון לפי סוג">${chips.map(([v,l])=>`<button class="f" data-filter="${esc(v)}" aria-pressed="${filter===v}">${esc(l)}</button>`).join("")}</div></div>
+      <div class="filters" role="group" aria-label="סינון לפי נושא">${rowA}</div>
+      <div class="filters" role="group" aria-label="סינון לפי מה ששיחקנו ולפי אתר">${rowB}</div></div>
     <div id="libList">${libListHTML(lib,t)}</div>`;
   // Searching (2.1) redraws the list only: the field keeps its place, its letters and the keyboard.
   document.getElementById("libq").addEventListener("input",e=>{libQuery=e.target.value; document.getElementById("libList").innerHTML=libListHTML(GAMES.filter(g=>here(g)&&inLib(g)),TODAY())});
@@ -932,12 +941,21 @@ function renderHome(){
 let libQuery="";
 const fold=s=>String(s||"").toLowerCase().normalize("NFKD").replace(/[\u0591-\u05C7\u0300-\u036f]/g,"");
 const finds=(g,q)=>!q||fold([g.n,g.d,g.k,SITES[g.s]?SITES[g.s].name:""].join(" ")).includes(q);
-/* The library as the filter and the search have it; with a search, the catalogue's other games it finds too, one press from the shelf. */
+/* How we played a game (2.2), the second row's first three: not yet this evening; our favourites (♥ in a game's settings); not for two
+   weeks or more, or never, together or alone. The same as HomeSearch on the TV's home. */
+const STATUSES=[["left","עוד לא שיחקנו הערב"],["fav","♥ מועדפים"],["old","מזמן לא שיחקנו"]];
+const OLD_DAYS=14;
+const isFav=id=>!!(state.favs&&state.favs[id]);
+function lastPlayed(){const out={}; for(const name of ["log","solo"]){const days=state[name]||{};
+  for(const d of Object.keys(days)) for(const id of Object.keys(days[d]||{})) if(!out[id]||out[id]<d) out[id]=d} return out}
+const filtering=()=>!!(fTopic||fSite||fStatus);
+/* The library as the filters and the search have it; with a search, the catalogue's other games it finds too, one press from the shelf. */
 function libListHTML(lib,t){
   const q=fold(libQuery.trim());
-  let list=lib;
-  const ofFilter=g=>filter.startsWith("site:")?g.s===filter.slice(5):g.k===filter;
-  if(filter==="left") list=lib.filter(g=>!playedOn(g.id,t)); else if(filter!=="all") list=lib.filter(ofFilter);
+  const last=fStatus==="old"?lastPlayed():{}, oldBefore=key(daysAgo(OLD_DAYS));
+  const passes=g=>(!fTopic||g.k===fTopic)&&(!fSite||g.s===fSite)&&
+    (fStatus==="left"?!playedOn(g.id,t):fStatus==="fav"?isFav(g.id):fStatus==="old"?!(last[g.id]&&last[g.id]>=oldBefore):true);
+  let list=lib.filter(passes);
   if(q) list=list.filter(g=>finds(g,q));
   let groups="";
   for(const s of [...new Set(GAMES.map(g=>g.s))]){
@@ -945,12 +963,19 @@ function libListHTML(lib,t){
     const note=s==="li"?`<em>כל אחד משחק לבד ומדביק תוצאה</em>`:"";
     groups+=`<div class="group ${s==="li"?"duel-group":""}"><h3><span>${esc(SITES[s].name)} ${note}</span><span>${gs.filter(g=>playedOn(g.id,t)).length}/${gs.length}</span></h3><ul class="rows">${gs.map(rowHTML).join("")}</ul></div>`;
   }
-  const rest=q?GAMES.filter(g=>here(g)&&!inLib(g)&&(filter==="all"||filter==="left"||ofFilter(g))&&finds(g,q)):[];
+  const rest=q?GAMES.filter(g=>here(g)&&!inLib(g)&&passes(g)&&finds(g,q)):[];
   if(rest.length) groups+=`<div class="group more-found"><h3><span>עוד במאגר</span><span>${rest.length}</span></h3><ul class="rows">${rest.map(foundRowHTML).join("")}</ul></div>`;
-  const leftN=lib.filter(g=>!playedOn(g.id,t)).length;
-  const coda=q&&!groups?`<div class="coda">${IMG.cats}<b>לא מצאנו משחק כזה.</b><span class="help">נסו מילה אחרת, או "הכול" בסינון.</span></div>`
-    :`<div class="coda">${IMG.cats}<b>${!groups?(filter==="left"?"אין מה להשלים הערב.":"אין פה כלום בסינון הזה."):(leftN?`זו כל הספרייה. נשארו ${leftN} להערב.`:"שיחקנו הכול. החתולים מאשרים.")}</b><span class="help">${!groups&&filter!=="left"?"נסו סינון אחר.":"מה שלא שיחקנו מחכה למחר."}</span></div>`;
-  return `<div class="groups">${groups}</div>${coda}`;
+  const leftN=lib.filter(g=>!playedOn(g.id,t)).length, again="לחיצה נוספת על סינון מבטלת אותו.";
+  let b,h;
+  if(q&&!groups){b="לא מצאנו משחק כזה."; h=filtering()?"נסו מילה אחרת, או לבטל סינון (לחיצה נוספת עליו).":"נסו מילה אחרת."}
+  else if(!groups){
+    if(fStatus==="left"&&!fTopic&&!fSite){b="אין מה להשלים הערב."; h="מה שלא שיחקנו מחכה למחר."}
+    else if(fStatus==="fav"&&!Object.keys(state.favs||{}).length){b="עוד אין לנו מועדפים."; h="מסמנים ♥ בהגדרות של משחק (⚙ ליד השם)."}
+    else {b="אין פה כלום בסינון הזה."; h=again}
+  }
+  else if(q||filtering()){b=`${list.length} מתוך ${lib.length} שבספרייה.`; h=filtering()?again:""}
+  else {b=leftN?`זו כל הספרייה. נשארו ${leftN} להערב.`:"שיחקנו הכול. החתולים מאשרים."; h="מה שלא שיחקנו מחכה למחר."}
+  return `<div class="groups">${groups}</div><div class="coda">${IMG.cats}<b>${b}</b><span class="help">${h}</span></div>`;
 }
 /* A game the search found that is not on our shelf: to play now, or to put on the shelf. */
 function foundRowHTML(g){return `<li class="row" data-id="${g.id}">
@@ -1173,22 +1198,27 @@ function manualField(kind,id,val){
 /* The number set by hand (1.11.2): it wins over the text, and stays out of what the text's result was out of ("45" of 50). */
 function readManual(kind,el,max){const v=el.value.trim(); if(!v) return null; if(kind==="time"){return parseResult(v,"time")} if(kind==="score"){const p=parseResult(v,"score"); if(p) return p} const n=parseFloat(v); return isNaN(n)?null:{v:n,fail:false,max:kind==="guesses"?(max||6):kind==="score"?max:undefined}}
 
-/* A game's settings (2.1), for ours and the built-in ones alike: how hard it is (its points times 1, 1.5 or 2 from this evening on),
-   how its result is read (when the catalogue has it wrong: Noillirk's thousands), and its link. */
+/* A game's settings (2.1), for ours and the built-in ones alike: (2.2) one of our favourites or not, how hard it is (its points times
+   1, 1.5 or 2 from this evening on), how its result is read (when the catalogue has it wrong: Noillirk's thousands), and its link. */
 
 function openGameCfg(id){
   const g=byId[id]; if(!g) return;
   const t=TODAY(), duel=isDuel(g), lv0=levelOn(id,t), m0=metricOf(g), cur=(state.urls&&state.urls[id])||"";
-  let lv=lv0;
+  let lv=lv0, fav=isFav(id);
   const site=SITES[g.s]?SITES[g.s].name:"";
+  const favLabel=on=>on?"♥ במועדפים":"♡ להוסיף למועדפים";
   openSheet(`<h3 id="sheetTitle">הגדרות המשחק: ${esc(g.n)}</h3>
     <p class="help" style="margin:0 0 10px">${esc([site,g.k].filter(Boolean).join(" · "))}</p>
+    <div class="field"><span>מועדפים</span><div class="filters"><button class="f" id="cfgFav" type="button" aria-pressed="${fav}">${favLabel(fav)}</button></div>
+      <span class="help">המועדפים מסומנים ב-♥, ואפשר לסנן לפיהם בספרייה ובטלוויזיה.</span></div>
     ${duel?`<p class="help">משחק ראש בראש: מי שניצח מקבל את הנקודה, בלי דרגות קושי.</p>`:`<div class="field"><span>דרגת קושי</span>
       <div class="filters lvls" role="radiogroup" aria-label="דרגת קושי">${LEVEL_NAMES.map((n,i)=>`<button class="f" type="button" role="radio" data-lvl="${i+1}" aria-pressed="${lv0===i+1}" aria-checked="${lv0===i+1}">${n} ×${LEVEL_W[i]}</button>`).join("")}</div>
       <span class="help">הנקודות של המשחק כפול הדרגה, מהערב הזה והלאה. ערבים קודמים נשארים כמו שהיו.</span></div>`}
     <div class="field"><span>איך סופרים תוצאה</span><select id="cfgMetric" aria-label="איך סופרים תוצאה">${METRICS.map(([v,l])=>`<option value="${v}" ${v===m0?"selected":""}>${esc(l)}${v===(g.metric||"none")?" (כמו במאגר)":""}</option>`).join("")}</select></div>
     <div class="field"><span>הקישור (מתחיל ב-https://)</span><input id="cfgUrl" type="url" inputmode="url" dir="ltr" autocomplete="off" spellcheck="false" aria-label="הקישור של ${esc(g.n)}" value="${esc(cur||(isCustom(g)?g.u0:""))}" placeholder="${esc(g.u0.replace(/^https:\/\//,"").slice(0,60))}"></div>
     <div class="row-btns"><button class="btn primary main" id="cfgSave" type="button">שמירה</button><button class="tbtn" data-act="close" type="button">ביטול</button></div>`);
+  const fb=document.getElementById("cfgFav");
+  fb.addEventListener("click",()=>{fav=!fav; fb.setAttribute("aria-pressed",fav); fb.textContent=favLabel(fav)});
   document.querySelectorAll("#sheet [data-lvl]").forEach(b=>b.addEventListener("click",()=>{lv=+b.dataset.lvl;
     document.querySelectorAll("#sheet [data-lvl]").forEach(x=>{const on=+x.dataset.lvl===lv; x.setAttribute("aria-pressed",on); x.setAttribute("aria-checked",on)})}));
   document.getElementById("cfgSave").onclick=()=>{
@@ -1197,6 +1227,7 @@ function openGameCfg(id){
     state.urls=state.urls||{}; if(!v||v===g.u0) delete state.urls[id]; else state.urls[id]=v; g.u=state.urls[id]||g.u0;
     state.metrics=state.metrics||{}; if(m===(g.metric||"none")) delete state.metrics[id]; else state.metrics[id]=m;
     if(!duel&&lv!==lv0) setLevel(id,lv);
+    state.favs=state.favs||{}; if(fav) state.favs[id]=true; else delete state.favs[id];
     save(); closeSheet(); render(); toast("ההגדרות של "+g.n+" נשמרו.");
   };
 }
@@ -1322,7 +1353,11 @@ document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.cl
 document.querySelector("main").addEventListener("click",e=>{
   const pl=e.target.closest("[data-play]"); if(pl){playGame(pl.dataset.play);return}
   const go=e.target.closest("[data-goto]"); if(go){setView(go.dataset.goto);return}
-  const f=e.target.closest("[data-filter]"); if(f){filter=f.dataset.filter;renderHome();document.getElementById("lib").scrollIntoView({block:"start"});return}
+  const f=e.target.closest("[data-filter]"); if(f){const v=f.dataset.filter;
+    if(v.startsWith("site:")){const x=v.slice(5); fSite=fSite===x?null:x} else if(v.startsWith("st:")){const x=v.slice(3); fStatus=fStatus===x?null:x} else fTopic=fTopic===v?null:v;
+    const rows=()=>[...document.querySelectorAll("#v-home .lib-head .filters")], kept=rows().map(x=>x.scrollLeft);
+    renderHome(); rows().forEach((x,i)=>{if(kept[i]!=null) x.scrollLeft=kept[i]});
+    document.getElementById("lib").scrollIntoView({block:"start"});return}
   const a=e.target.closest("[data-act]"); if(!a) return;
   const act=a.dataset.act, host=a.closest("[data-id]"), id=a.dataset.id||(host&&host.dataset.id), t=TODAY();
   if(act==="solo-play"){if(NATIVE&&NATIVE.playSolo)NATIVE.playSolo(id);return}

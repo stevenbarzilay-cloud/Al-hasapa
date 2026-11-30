@@ -25,6 +25,8 @@ class TvHost(private val activity: ComponentActivity) {
         val prefs = activity.getSharedPreferences("tv", android.content.Context.MODE_PRIVATE)
         c.slim = prefs.getBoolean("slim", false)
         c.onSlimChanged = { prefs.edit().putBoolean("slim", it).apply() }
+        c.dockGroup = DockGroup.of(prefs.getString(DOCK_GROUP, null))
+        c.onDockGroupChanged = { g -> prefs.edit { if (g == null) remove(DOCK_GROUP) else putString(DOCK_GROUP, g.id) } }
         // The TV's settings (see TvSettingsPanel), the same for every screen of the app on this TV.
         c.pictureScale = prefs.getInt(PICTURE, 100) / 100f
         c.uiScale = prefs.getInt(UI, 100) / 100f
@@ -101,6 +103,8 @@ class TvHost(private val activity: ComponentActivity) {
         const val CURSOR = "cursor"
         const val CURSOR_SIZE = "cursor_size"
         const val CURSOR_SPEED = "cursor_speed"
+        /** The group of a game's controls left open in the dock (2.2). */
+        const val DOCK_GROUP = "dock_group"
     }
 }
 

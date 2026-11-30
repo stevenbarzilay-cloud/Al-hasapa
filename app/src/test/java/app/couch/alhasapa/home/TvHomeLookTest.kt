@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
@@ -174,7 +175,9 @@ class TvHomeLookTest {
         left()
         rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals("הגדרות ועוד")
         left()
-        rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals("התאמה לטלוויזיה")
+        rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals("גדלים וסמן")
+        left()
+        rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals("🐾 עכבר בשלט")
         left()
         rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals("מידע לתיקון תקלות")
         // With the information panel over the home the focus is on the panel's own button; the home says what it said.
@@ -196,7 +199,7 @@ class TvHomeLookTest {
         older = "1.9.0"
         show()
         val m = model()
-        for (text in listOf("המדף של הערב", "עוד משחקים", "התחברות לאתרים", "הגדרות ועוד", "התאמה לטלוויזיה", "מידע לתיקון תקלות")) rule.onNodeWithText(text).assertIsDisplayed()
+        for (text in listOf("המדף של הערב", "עוד משחקים", "התחברות לאתרים", "הגדרות ועוד", "גדלים וסמן", "🐾 עכבר בשלט", "מידע לתיקון תקלות")) rule.onNodeWithText(text).assertIsDisplayed()
         rule.onNodeWithText("שיחקנו 0 מתוך ${m.total}", substring = true).assertIsDisplayed()      // the evening's count
         rule.onNodeWithText("נקודות ספה", substring = true).assertIsDisplayed()                     // the score
         rule.onNodeWithText("נובמבר", substring = true).assertIsDisplayed()                         // the day
@@ -211,7 +214,10 @@ class TvHomeLookTest {
     /** 2.1: the home as it is drawn, with the row of search and kinds, and with a search typed (to look at: build/previews). */
     @Test
     fun theHomeWithItsSearchIsDrawnForALook() {
+        // Two favourites (2.2): a heart on their cushions, and said to a screen reader.
+        state = app.couch.alhasapa.TestCouch.state().also { it.put("favs", JSONObject().put("connections", true).put("strands", true)) }
         show()
+        rule.onNodeWithContentDescription("Connections, מילים, מועדף").assertExists()
         fun save(name: String) {
             rule.waitForIdle()
             val dir = java.io.File("build/previews").apply { mkdirs() }
@@ -219,13 +225,15 @@ class TvHomeLookTest {
             java.io.File(dir, name).outputStream().use { img.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
         save("tv-home.png")
-        press(KeyEvent.KEYCODE_DPAD_UP); press(KeyEvent.KEYCODE_DPAD_CENTER)
+        // The keyboard on the screen, from ⌨ beside the search's bar at the top (2.2).
+        repeat(3) { press(KeyEvent.KEYCODE_DPAD_UP) }; press(KeyEvent.KEYCODE_DPAD_LEFT); press(KeyEvent.KEYCODE_DPAD_CENTER)
         rule.runOnIdle { for (ch in "word") c.press(app.couch.alhasapa.tv.KbKey.Ch(ch.toString())) }
         save("tv-home-search.png")
         rule.onNodeWithText("🔍 word").assertIsDisplayed()
         // The last kind, beyond the screen's edge at first, slides into view when the focus comes to it.
         rule.runOnIdle { c.press(app.couch.alhasapa.tv.KbKey.Close) }
         rule.waitForIdle()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
         repeat(30) { press(KeyEvent.KEYCODE_DPAD_LEFT) }                       // (it stops at the row's end)
         val last = rule.onNodeWithText("גיאוגרפיה").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
         assertTrue("the last kind is on the screen when in focus: $last", last.left >= 0f && last.right <= 1920f && last.width > 40f)
@@ -255,7 +263,7 @@ class TvHomeLookTest {
         assertEquals("the short shelf ends at its third", more[2], focusedGame()); assertTrue(shownWhole(more[2]))
         down()
         assertEquals(ACCOUNTS_ID, c.focusedId)
-        left(); left(); left()
+        left(); left(); left(); left()
         assertEquals("the last button", INFO_ID, c.focusedId)
         up()
         assertEquals("back where the short shelf was left", more[2], focusedGame())
@@ -308,7 +316,7 @@ class TvHomeLookTest {
     }
 
     private companion object {
-        /** A cushion's button on a TV, in pixels: the cushion (90 dp tall, 232 to 150) and the room for its threads around it. */
-        const val WIDTH = (90f * 232f / 150f + 10f) * 2f
+        /** A cushion's button on a TV, in pixels: the cushion (86 dp tall since 2.2, 232 to 150) and the room for its threads around it. */
+        const val WIDTH = (86f * 232f / 150f + 10f) * 2f
     }
 }

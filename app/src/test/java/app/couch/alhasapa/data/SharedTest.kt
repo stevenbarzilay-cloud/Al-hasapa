@@ -61,6 +61,22 @@ class SharedTest {
         assertFalse(tv.state().getJSONObject("metrics").has("noillirk"))
     }
 
+    /** 2.2: a favourite marked on one phone is a favourite on the TV and the other phone; taken back, it goes everywhere. */
+    @Test
+    fun aFavouriteTravelsAndTakingItBackToo() {
+        val phone = Device(); val tv = Device()
+        phone.repo.update { s -> s.put("favs", JSONObject().put("wordle", true)) }
+        assertTrue(phone.state().getJSONObject(Shared.STAMPS).has("favs|wordle"))
+        assertTrue(tv.repo.mergeShared(phone.share()))
+        assertTrue(tv.state().getJSONObject("favs").getBoolean("wordle"))
+        val old = phone.share()
+        phone.now += 60_000
+        phone.repo.update { s -> s.getJSONObject("favs").remove("wordle") }
+        assertTrue(tv.repo.mergeShared(phone.share()))
+        assertFalse(tv.state().getJSONObject("favs").has("wordle"))
+        assertFalse("an older copy does not bring it back", tv.repo.mergeShared(old))
+    }
+
     @Test
     fun aResultSavedOnTheTvReachesThePhoneAndThePointsAreAlike() {
         val tv = Device(); val phone = Device()

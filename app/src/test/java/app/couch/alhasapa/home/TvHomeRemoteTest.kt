@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.couch.alhasapa.catalog.Catalog
 import app.couch.alhasapa.data.CouchState
@@ -172,12 +173,18 @@ class TvHomeRemoteTest {
         up()
         assertEquals(shelf[2], focusedGame()); assertFocusedCardIsShown()
         up()
-        assertEquals("above the shelf: the search and the kinds (2.1)", SEARCH_ID, c.focusedId)
+        assertEquals("above the shelf: how we played them and the sites (2.2)", statusId(HomeSearch.LEFT), c.focusedId)
         up()
-        assertEquals("nothing above them", SEARCH_ID, c.focusedId)
-        down()
+        assertEquals("then the kinds", topicId(firstKind()), c.focusedId)
+        up()
+        assertEquals("then the search, at the top", SEARCH_ID, c.focusedId)
+        up()
+        assertEquals("nothing above it", SEARCH_ID, c.focusedId)
+        down(); down(); down()
         assertEquals("and back where the shelf was left", shelf[2], focusedGame())
     }
+
+    private fun firstKind() = (model().tonight + model().more).map { it.kind }.filter { it.isNotBlank() }.distinct().first()
 
     /** 2.1: the time of day at the top of the home. */
     @Test
@@ -188,33 +195,60 @@ class TvHomeRemoteTest {
         assertTrue("hours and minutes: $text", Regex("^[0-2][0-9]:[0-5][0-9]$").matches(text))
     }
 
-    /** 2.1: a kind of game, chosen over the shelves, leaves only those on both of them; "all" brings everything back. */
+    /** 2.1, 2.2: a kind of game, chosen over the shelves, leaves only those on both of them; a second press on it lets it go. */
     @Test
-    fun aKindChosenOverTheShelvesLeavesOnlyThoseGames() {
+    fun aKindChosenOverTheShelvesLeavesOnlyThoseGamesAndASecondPressLetsItGo() {
         show()
-        up()
-        assertEquals(SEARCH_ID, c.focusedId)
-        left()
-        assertEquals("then all the kinds, 'all' first", kindId(null), c.focusedId)
-        repeat(model().families.size) { left() }                  // past the sites that gather several games (2.1.1)
-        left()
-        val first = c.focusedId!!.removePrefix(KIND_PREFIX)
-        assertFalse("a kind, not a site: $first", first.startsWith("site:"))
+        up(); up()
+        val first = firstKind()
+        assertEquals("the row of kinds", topicId(first), c.focusedId)
         ok()
-        down()
+        down(); down()
         val shown = model().tonight.filter { it.kind == first }
         assertEquals("the focus is on the first game of that kind", shown.first().id, focusedGame())
         repeat(shown.size - 1) { left() }
         assertEquals("and the shelf holds only those", shown.last().id, focusedGame())
         left()
         assertEquals("its end", shown.last().id, focusedGame())
-        up(); repeat(model().families.size + 1) { right() }
-        assertEquals(kindId(null), c.focusedId)
+        up(); up()
+        assertEquals(topicId(first), c.focusedId)
         ok()
-        assertEquals("all of them again", model().tonight.size, nav.rows[1].size)
-        down()
+        assertEquals("pressed again: all of them again", model().tonight.size, nav.rows[SHELF_ROW].size)
+        down(); down()
         assertEquals("back on the game the shelf was left at", shown.last().id, focusedGame())
         assertTrue(played.isEmpty())
+    }
+
+    /** 2.2: not yet tonight, our favourites, not for a long time; each with a kind too, and each let go with a second press. */
+    @Test
+    fun howWePlayedThemFiltersTheShelves() {
+        val today = CouchState.dayKey(date)
+        val long = CouchState.dayKey(date.minusDays(20))
+        state = CouchState.empty().apply {
+            put("favs", JSONObject().put("wordle", true).put("krillion", true).put("hz5", true))
+            put("log", JSONObject().put(today, JSONObject().put("wordle", JSONObject().put("w", "").put("t", 1)))
+                .put(long, JSONObject().put("hz5", JSONObject().put("w", "").put("t", 1)).put("strands", JSONObject().put("w", "").put("t", 1)))
+                .put(CouchState.dayKey(date.minusDays(3)), JSONObject().put("connections", JSONObject().put("w", "").put("t", 1))))
+        }
+        show()
+        up()
+        assertEquals(statusId(HomeSearch.LEFT), c.focusedId)
+        ok()
+        assertFalse("played tonight: not among those left", cardId("wordle") in nav.rows[SHELF_ROW])
+        assertTrue(cardId("connections") in nav.rows[SHELF_ROW])
+        left(); ok()
+        assertEquals("one choice at a time: our favourites now", setOf("wordle", "krillion", "hz5").map(::cardId).toSet(), (nav.rows[SHELF_ROW] + nav.rows[SHELF_ROW + 1]).toSet())
+        left(); ok()
+        val old = (nav.rows[SHELF_ROW] + nav.rows[SHELF_ROW + 1]).toSet()
+        assertTrue("played twenty days ago: a long time", cardId("hz5") in old && cardId("strands") in old)
+        assertFalse("played tonight or three days ago: not", cardId("wordle") in old || cardId("connections") in old)
+        assertTrue("never played: a long time too", cardId("krillion") in old)
+        // With a kind as well: both at once.
+        up(); ok(); down()
+        val words = model().tonight.filter { it.kind == firstKind() }.map { cardId(it.id) }
+        assertTrue("old and of that kind", nav.rows[SHELF_ROW].all { it in words && it in old })
+        ok()
+        assertEquals("pressed again: the long time is let go, the kind stays", words.toSet(), nav.rows[SHELF_ROW].toSet())
     }
 
     /** 2.1.1: the sites that gather several games come right after "all": Dialed leaves all of Dialed's games, and only them. */
@@ -223,17 +257,19 @@ class TvHomeRemoteTest {
         show()
         val families = model().families.map { it.first }
         assertEquals("NYT, Haaretz, Dialed and More/Less, in the catalogue's order", listOf("nyt", "hz", "dl", "lg"), families)
-        up(); left()
-        repeat(families.indexOf("dl") + 1) { left() }
-        assertEquals(kindId(siteFilter("dl")), c.focusedId)
+        up()
+        repeat(HomeSearch.STATUSES.size + families.indexOf("dl")) { left() }
+        assertEquals(siteId("dl"), c.focusedId)
         rule.onNodeWithText("Dialed").assertIsDisplayed()
         ok()
         val dialed = model().tonight.filter { it.site == "dl" }
         assertEquals(7, dialed.size)
-        assertEquals("the shelf holds Dialed's seven", dialed.map { cardId(it.id) }, nav.rows[1])
-        assertTrue("and nothing of them is among the suggestions", nav.rows[2].isEmpty())
+        assertEquals("the shelf holds Dialed's seven", dialed.map { cardId(it.id) }, nav.rows[SHELF_ROW])
+        assertTrue("and nothing of them is among the suggestions", nav.rows[SHELF_ROW + 1].isEmpty())
         down()
         assertEquals("dialed", focusedGame())
+        up(); ok()
+        assertEquals("pressed again: every site", model().tonight.size, nav.rows[SHELF_ROW].size)
     }
 
     /** 2.1: what is typed on the phone (its keyboard mode) searches the home; Enter goes to the first game found; ✕ clears it. */
@@ -250,13 +286,13 @@ class TvHomeRemoteTest {
         assertEquals("only Krillion on the shelf", "krillion", focusedGame())
         ok()
         assertEquals(listOf("krillion"), played)
-        // Clearing: the ✕ beside the search.
-        up(); left()
+        // Clearing: the ✕ beside the search, at the top.
+        repeat(3) { up() }; left(); left()
         assertEquals(SEARCH_CLEAR_ID, c.focusedId)
         ok()
-        rule.onNodeWithText("🔍 חיפוש").assertIsDisplayed()
-        assertEquals("everything is back on the shelf", model().tonight.size, nav.rows[1].size)
-        down()
+        rule.onNodeWithText("🔍 חיפוש · מקלידים בטלפון").assertIsDisplayed()
+        assertEquals("everything is back on the shelf", model().tonight.size, nav.rows[SHELF_ROW].size)
+        repeat(3) { down() }
         assertEquals("and the focus where the shelf was left", "krillion", focusedGame())
     }
 
@@ -264,7 +300,16 @@ class TvHomeRemoteTest {
     @Test
     fun theTvKeyboardTypesIntoTheSearchAndNothingFoundIsSaid() {
         show()
-        up(); ok()
+        // OK on the search's bar opens no keyboard (2.2: it is typed on the phone): it says how.
+        repeat(3) { up() }
+        assertEquals(SEARCH_ID, c.focusedId)
+        ok()
+        assertFalse("no keyboard from the bar", c.keyboardOpen)
+        assertEquals(app.couch.alhasapa.tv.TvHint.SEARCH, c.hint)
+        // ⌨ beside it: the keyboard on the screen.
+        left()
+        assertEquals(KEYBOARD_ID, c.focusedId)
+        ok()
         assertTrue("the keyboard is open", c.keyboardOpen)
         rule.runOnIdle { for (ch in "zzq") c.press(app.couch.alhasapa.tv.KbKey.Ch(ch.toString())) }
         rule.waitForIdle()
@@ -278,10 +323,24 @@ class TvHomeRemoteTest {
         assertEquals("on the first game found", "wordle", focusedGame())
     }
 
+    /** 2.2: the paw (the mouse) from the home with the remote alone: on from its button, and off again with Back. */
+    @Test
+    fun thePawIsTurnedOnFromTheHomeAndBackTurnsItOff() {
+        show()
+        down(); down(); left(); left(); left()
+        assertEquals(PAW_ID, c.focusedId)
+        ok()
+        assertEquals(app.couch.alhasapa.tv.InputMode.PAW, c.mode)
+        rule.onNodeWithText("🐾 עכבר פועל").assertIsDisplayed()
+        press(KeyEvent.KEYCODE_BACK)
+        assertEquals("Back: the paw is off, and the app still here", app.couch.alhasapa.tv.InputMode.NAV, c.mode)
+        assertTrue("the button says so again", rule.onAllNodesWithText("🐾 עכבר בשלט").fetchSemanticsNodes().isNotEmpty())
+    }
+
     @Test
     fun theInformationPanelOpensFromItsButtonAndTheArrowsDoNotWanderBehindIt() {
         show()
-        down(); down(); left(); left(); left()
+        down(); down(); left(); left(); left(); left()
         assertEquals(INFO_ID, c.focusedId)
         ok()
         assertEquals(TvPanel.INFO, c.panel)
