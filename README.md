@@ -33,7 +33,10 @@ device in the build environment); see "Check on the phone" below for exactly wha
 - **The TV's home**: the time of day at the top; over the shelves a row of search and kinds (`HomeSearch`): "🔍 חיפוש" opens the
   TV's keyboard, and what is typed on the phone (its keyboard mode) goes there too while the home is in front; Enter puts the
   keyboard away and goes to the first game found; "✕ ניקוי" clears it; "הכול" and each kind of game filter both shelves. ▲ from
-  the first shelf reaches the row. (The picture at the top is a little lower than it was, so everything still fits one screen.)
+  the first shelf reaches the row, which slides along with the focus when its kinds are wider than the screen. (The picture at
+  the top is a little lower than it was, so everything still fits one screen.)
+- **The TV's page navigation** (`TvNavScript`, version 4): going up a long list ends at its very top; a list could stop a pixel
+  short of it and cut its picture by a hair, depending on the evening's suggested game.
 - **The phone's library**: a search field over the kinds' filter; it finds games on the shelf, and under "עוד במאגר" the
   catalogue's others, one press from the shelf.
 - **The remote's sensitivity** (TV settings, "רגישות השלט", beside the cursor's size): how far a press of the arrows moves the

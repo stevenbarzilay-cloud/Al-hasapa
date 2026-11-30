@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -572,8 +573,9 @@ private fun Cushion(card: HomeCard, onClick: () -> Unit) {
  */
 @Composable
 private fun FindRow(query: String, kind: String?, kinds: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    // Wider than the screen with all the kinds there are: the row slides along with the focus (each button brings itself into view).
     Row(
-        modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 6.dp),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Side).padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         val search = if (query.isEmpty()) stringResource(R.string.home_search) else stringResource(R.string.home_search_for, query)

@@ -15,6 +15,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.couch.alhasapa.catalog.Catalog
@@ -203,6 +206,30 @@ class TvHomeLookTest {
         // Nothing needs scrolling down for: the foot ends above the bottom of the screen with a margin for TVs that crop the picture.
         val foot = rule.onNodeWithText("התחברות לאתרים").fetchSemanticsNode().boundsInWindow
         assertTrue("$foot", foot.bottom <= 1080f - 40f)
+    }
+
+    /** 2.1: the home as it is drawn, with the row of search and kinds, and with a search typed (to look at: build/previews). */
+    @Test
+    fun theHomeWithItsSearchIsDrawnForALook() {
+        show()
+        fun save(name: String) {
+            rule.waitForIdle()
+            val dir = java.io.File("build/previews").apply { mkdirs() }
+            val img = rule.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, name).outputStream().use { img.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        save("tv-home.png")
+        press(KeyEvent.KEYCODE_DPAD_UP); press(KeyEvent.KEYCODE_DPAD_CENTER)
+        rule.runOnIdle { for (ch in "word") c.press(app.couch.alhasapa.tv.KbKey.Ch(ch.toString())) }
+        save("tv-home-search.png")
+        rule.onNodeWithText("🔍 word").assertIsDisplayed()
+        // The last kind, beyond the screen's edge at first, slides into view when the focus comes to it.
+        rule.runOnIdle { c.press(app.couch.alhasapa.tv.KbKey.Close) }
+        rule.waitForIdle()
+        repeat(14) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        val last = rule.onNodeWithText("גיאוגרפיה").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        assertTrue("the last kind is on the screen when in focus: $last", last.left >= 0f && last.right <= 1920f && last.width > 40f)
+        save("tv-home-kinds-end.png")
     }
 
     @Test

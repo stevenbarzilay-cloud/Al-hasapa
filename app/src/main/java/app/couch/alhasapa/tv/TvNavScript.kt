@@ -55,7 +55,7 @@ interface PageNav {
  */
 object TvNavScript {
     /** Bumped whenever the script changes, so a page that still has an older one gets the new one. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     val JS: String = """
 (function(){
@@ -207,6 +207,8 @@ object TvNavScript {
     if(!a.run){ a.tx=pos(sc,'x'); a.ty=pos(sc,'y'); }
     var rx=range(sc,'x'),ry=range(sc,'y');
     a.tx=Math.max(rx[0],Math.min(rx[1],a.tx+dx)); a.ty=Math.max(ry[0],Math.min(ry[1],a.ty+dy));
+    /* going up and all but at the top (2.1: a list left a pixel short of it, its picture cut by a hair): the top itself */
+    if(dy<0&&a.ty-ry[0]<12) a.ty=ry[0];
     if(!a.run){ a.run=true; a.t=now(); a.idle=0; a.frames=0; requestAnimationFrame(function(){ step(a); }); }
   }
   function stepOf(cur,to,k){ var d=to-cur; if(Math.abs(d)<=2) return d; var s=d*k; return Math.abs(s)<1?(s<0?-1:1):s; }
@@ -335,7 +337,7 @@ object TvNavScript {
   function pageScrolls(){ var rg=range(null,'y'); return rg[1]>rg[0]; }
 
   window.__tvnav={
-    v:3,doc:document,
+    v:4,doc:document,
     enter:function(d){
       css(); watch();
       var ts=collect();
