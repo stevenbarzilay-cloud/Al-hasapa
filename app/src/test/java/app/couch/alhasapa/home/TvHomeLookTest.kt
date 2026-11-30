@@ -226,7 +226,7 @@ class TvHomeLookTest {
         // The last kind, beyond the screen's edge at first, slides into view when the focus comes to it.
         rule.runOnIdle { c.press(app.couch.alhasapa.tv.KbKey.Close) }
         rule.waitForIdle()
-        repeat(14) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        repeat(30) { press(KeyEvent.KEYCODE_DPAD_LEFT) }                       // (it stops at the row's end)
         val last = rule.onNodeWithText("גיאוגרפיה").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
         assertTrue("the last kind is on the screen when in focus: $last", last.left >= 0f && last.right <= 1920f && last.width > 40f)
         save("tv-home-kinds-end.png")

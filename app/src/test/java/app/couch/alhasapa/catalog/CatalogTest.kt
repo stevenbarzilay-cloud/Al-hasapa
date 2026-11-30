@@ -16,10 +16,10 @@ class CatalogTest {
     @Test
     fun everyGameOfThePrototypeIsThere() {
         // The prototype's 54, and the 14 that were new in the list of November 2026 (see the test of that list below).
-        assertEquals(68, catalog.games.size)
+        assertEquals(76, catalog.games.size)
         assertEquals("ids are unique", catalog.games.size, catalog.games.map { it.id }.toSet().size)
         for (g in catalog.games) assertNotNull("${g.id} needs its site ${g.s}", catalog.sites[g.s])
-        assertEquals(12, catalog.sites.size)
+        assertEquals(13, catalog.sites.size)
     }
 
     @Test
@@ -30,6 +30,33 @@ class CatalogTest {
         assertEquals("guesses", m("wordle")); assertEquals("mistakes", m("connections")); assertEquals("hints", m("strands"))
         assertEquals("time", m("queens")); assertEquals("guesses", m("pinpoint")); assertEquals("words", m("letterboxed"))
         assertEquals("mistakes", m("hzconn")); assertEquals("score", m("krillion")); assertEquals("score", m("dialed")); assertEquals("score", m("dozen")); assertEquals("guesses", m("hz5"))
+    }
+
+    /** 2.1.1: all of Dialed's games and all of More/Less games', at the addresses we were given, on the shelf, each site whole. */
+    @Test
+    fun everyDialedAndMoreLessGameIsOnTheShelfAtTheAddressGiven() {
+        val dialed = mapOf(
+            "dialed" to "https://dialed.gg/color", "dialedsound" to "https://dialed.gg/sound", "dialedtoon" to "https://dialed.gg/color2?pack=cartoons",
+            "dialedtempo" to "https://dialed.gg/tempo", "dialedtime" to "https://dialed.gg/time", "dialedshape" to "https://dialed.gg/shape",
+            "dialedpattern" to "https://dialed.gg/pattern",
+        )
+        val less = mapOf(
+            "moreless" to "https://lessgames.com/moreless", "wordless" to "https://lessgames.com/wordless", "songless" to "https://lessgames.com/songless",
+            "clueless" to "https://lessgames.com/clueless", "guessless" to "https://lessgames.com/guessless",
+        )
+        for ((site, games) in listOf("dl" to dialed, "lg" to less)) {
+            assertEquals("all of $site and nothing else", games.keys, catalog.games.filter { it.s == site }.map { it.id }.toSet())
+            for ((id, url) in games) {
+                val g = catalog.game(id)!!
+                assertEquals(id, url, g.u); assertTrue("$id is on the shelf", g.lib); assertFalse(id, g.placeholder)
+                assertTrue("$id says what it is", g.d.isNotBlank() && g.m.isNotBlank() && g.k.isNotBlank())
+            }
+        }
+        assertTrue("Dialed's are played by touch, all of them", dialed.keys.all { catalog.game(it)!!.touch })
+        assertEquals("scored out of 50, as Dialed's are", setOf("score"), dialed.keys.map { catalog.game(it)!!.metric }.toSet())
+        // The sites that gather several games are filters of their own (on the phone and the TV).
+        assertEquals(setOf("nyt", "hz", "dl", "lg"), catalog.sites.values.filter { it.family }.map { it.id }.toSet())
+        assertEquals("More/Less games", catalog.sites.getValue("lg").name)
     }
 
     /** 2.0.3: all eight of LinkedIn's games are on the shelf, each opening its own page (none LinkedIn's list of games). */
@@ -56,7 +83,7 @@ class CatalogTest {
     @Test
     fun linksAreHttpsAndPlaceholdersAreFlagged() {
         for (g in catalog.games) assertTrue("${g.id} link must be https: ${g.u}", g.u.startsWith("https://"))
-        assertEquals(setOf("midi", "moreless", "codenames", "cutle", "coffeegolf"),
+        assertEquals(setOf("midi", "codenames", "cutle", "coffeegolf"),
             catalog.games.filter { it.placeholder }.map { it.id }.toSet())
     }
 

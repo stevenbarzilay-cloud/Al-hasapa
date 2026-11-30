@@ -101,6 +101,8 @@ data class HomeCard(
     val category: Category,
     /** The cushion's fabric, print and colours: from the game's id and the two people's colours, so it is the same wherever it stands. */
     val look: CushionLook,
+    /** Its site (2.1.1: a site that gathers several games is a filter of its own over the shelves). */
+    val site: String = "",
 )
 
 /** Everything the TV's home shows, built from the state, the catalogue and the pieces each time the state changes. */
@@ -121,6 +123,8 @@ data class HomeModel(
     val wall: Color,
     /** The couch this TV is of, by name (2.0): said at the top of its home, so a guest knows whose couch they sit on. */
     val couch: String = "",
+    /** The sites that gather several games (2.1.1), id to name, in the catalogue's order: filters over the shelves beside the kinds. */
+    val families: List<Pair<String, String>> = emptyList(),
 ) {
     companion object {
         private val HEBREW = Locale.forLanguageTag("he")
@@ -135,7 +139,7 @@ data class HomeModel(
                 return HomeCard(
                     id = g.id, title = g.n, kind = category.ownLabel?.takeIf { g.cat == category.id } ?: g.k, description = g.d,
                     siteName = catalog.siteOf(g)?.name.orEmpty(), played = CouchState.entry(state, day, g.id) != null,
-                    category = category, look = CushionColors.look(g.id, pieceA.base, pieceB.base),
+                    category = category, look = CushionColors.look(g.id, pieceA.base, pieceB.base), site = g.s,
                 )
             }
             // Only the games played on a TV (2.1: LinkedIn's are each played on our own phone).
@@ -152,6 +156,7 @@ data class HomeModel(
                 tonight = shelf.filter { !it.played } + shelf.filter { it.played },
                 more = Catalog.offered(rest).map(::card),
                 wall = CushionColors.wall(pieceA.base, pieceB.base),
+                families = catalog.sites.values.filter { s -> s.family && s.onTv && lib.any { it.s == s.id } }.map { it.id to it.name },
             )
         }
     }
@@ -182,6 +187,8 @@ const val SEARCH_ID = "home:search"
 const val SEARCH_CLEAR_ID = "home:search-clear"
 const val KIND_PREFIX = "home:kind:"
 fun kindId(kind: String?) = KIND_PREFIX + (kind ?: "*")
+/** A site as a filter over the shelves (2.1.1), beside the kinds: it goes where a kind does. */
+fun siteFilter(site: String) = "site:$site"
 const val ACCOUNTS_ID = "home:accounts"
 const val MORE_ID = "home:more"
 const val INFO_ID = "home:info"
@@ -242,7 +249,9 @@ fun TvHome(
     val tonightIds = remember(tonight) { tonight.map { cardId(it.id) } }
     val moreIds = remember(more) { more.map { cardId(it.id) } }
     val pillIds = remember { listOf(ACCOUNTS_ID, MORE_ID, SETTINGS_ID, INFO_ID) }
-    val findIds = remember(kinds, query.isNotEmpty()) { listOfNotNull(SEARCH_ID, SEARCH_CLEAR_ID.takeIf { query.isNotEmpty() }, kindId(null)) + kinds.map { kindId(it) } }
+    val findIds = remember(kinds, model.families, query.isNotEmpty()) {
+        listOfNotNull(SEARCH_ID, SEARCH_CLEAR_ID.takeIf { query.isNotEmpty() }, kindId(null)) + model.families.map { kindId(siteFilter(it.first)) } + kinds.map { kindId(it) }
+    }
     val ok: (String) -> Unit = { id ->
         when {
             id == ACCOUNTS_ID -> onAccounts()
@@ -323,7 +332,7 @@ fun TvHome(
         ) {
             Masthead(model)
             Hero(detail, model)
-            FindRow(query, kind, kinds, ok, Modifier.bringIntoViewRequester(sections[0]))
+            FindRow(query, kind, kinds, model.families, ok, Modifier.bringIntoViewRequester(sections[0]))
             val finding = kind != null || folded.isNotEmpty()
             Column(Modifier.bringIntoViewRequester(sections[1])) {
                 ShelfTitle(
@@ -572,7 +581,7 @@ private fun Cushion(card: HomeCard, onClick: () -> Unit) {
  * chosen is filled; the one in focus wears the red, as every button of the app does.
  */
 @Composable
-private fun FindRow(query: String, kind: String?, kinds: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun FindRow(query: String, kind: String?, kinds: List<String>, families: List<Pair<String, String>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     // Wider than the screen with all the kinds there are: the row slides along with the focus (each button brings itself into view).
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Side).padding(top = 6.dp),
@@ -583,6 +592,8 @@ private fun FindRow(query: String, kind: String?, kinds: List<String>, onPick: (
         if (query.isNotEmpty()) Pill(SEARCH_CLEAR_ID, stringResource(R.string.home_search_clear), { onPick(SEARCH_CLEAR_ID) }, small = true)
         Spacer(Modifier.width(6.dp))
         Pill(kindId(null), stringResource(R.string.home_kind_all), { onPick(kindId(null)) }, chosen = kind == null, small = true)
+        // The sites that gather several games first (2.1.1), then the kinds.
+        for ((id, name) in families) { val f = siteFilter(id); Pill(kindId(f), name, { onPick(kindId(f)) }, chosen = kind == f, small = true) }
         for (k in kinds) Pill(kindId(k), k, { onPick(kindId(k)) }, chosen = kind == k, small = true)
     }
 }
@@ -595,9 +606,10 @@ object HomeSearch {
 
     fun fold(s: String): String = MARKS.replace(java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFKD), "")
 
-    /** [q]: already folded. */
+    /** [kind]: a kind of game, or a site ([siteFilter]); [q]: already folded. */
     fun matches(card: HomeCard, kind: String?, q: String): Boolean =
-        (kind == null || card.kind == kind) && (q.isEmpty() || fold(card.title + " " + card.description + " " + card.kind + " " + card.siteName).contains(q))
+        (kind == null || (if (kind.startsWith("site:")) card.site == kind.removePrefix("site:") else card.kind == kind)) &&
+            (q.isEmpty() || fold(card.title + " " + card.description + " " + card.kind + " " + card.siteName).contains(q))
 
     /** [query] after the key [d]; null for Enter (the search is done). */
     fun typed(query: String, d: app.couch.alhasapa.tv.Delivery): String? = when (d) {

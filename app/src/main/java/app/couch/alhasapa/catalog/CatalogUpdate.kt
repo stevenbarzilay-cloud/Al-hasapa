@@ -17,15 +17,20 @@ import app.couch.alhasapa.diag.Flight
  * Revision 2 (1.9.4, November 2026): Framed onto the shelf, TimeGuessr and Cinematrix among the suggestions offered first.
  * Revision 3 (2.0.3, November 2026): every LinkedIn game on the shelf ("all of them, please"): Crossclimb, Mini Sudoku, Patches and
  * Wend beside the four that were there, and any of the eight that had been taken off it.
+ * Revision 4 (2.1.1, November 2026): all of Dialed's games and all of More/Less games', named one by one.
  */
 object CatalogUpdate {
     /** The catalogue's revision that this build brings. */
-    const val LATEST = 3
+    const val LATEST = 4
 
     /** The games each revision asked for by name. */
     private val ASKED_FOR_BY_NAME = mapOf(
         2 to listOf("framed", "timeguessr", "cinematrix"),
         3 to listOf("queens", "tango", "zip", "pinpoint", "crossclimb", "minisudoku", "patches", "wend"),
+        4 to listOf(
+            "dialed", "dialedsound", "dialedtoon", "dialedtempo", "dialedtime", "dialedshape", "dialedpattern",
+            "moreless", "wordless", "songless", "clueless", "guessless",
+        ),
     )
     private const val PREFS = "catalogue"
     private const val APPLIED = "applied"

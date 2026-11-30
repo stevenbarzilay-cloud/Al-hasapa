@@ -15,7 +15,8 @@
    "loginUrl": "https://myaccount.nytimes.com/auth/login",
    "sessionCookies": [
     "NYT-S"
-   ]
+   ],
+   "family": true
   },
   "hz": {
    "id": "hz",
@@ -33,7 +34,8 @@
     "tinypass.com"
    ],
    "loginUrl": "https://www.haaretz.co.il/riddles",
-   "sessionCookies": []
+   "sessionCookies": [],
+   "family": true
   },
   "kr": {
    "id": "kr",
@@ -49,7 +51,8 @@
    "color": "#e3a6ff",
    "account": false,
    "domains": [],
-   "profile": "games"
+   "profile": "games",
+   "family": true
   },
   "mu": {
    "id": "mu",
@@ -122,6 +125,16 @@
    "account": false,
    "domains": [],
    "profile": "games"
+  },
+  "lg": {
+   "id": "lg",
+   "name": "More/Less games",
+   "color": "#b5e48c",
+   "account": false,
+   "domains": [],
+   "profile": "games",
+   "label": "More/Less",
+   "family": true
   }
  },
  "games": [
@@ -427,6 +440,121 @@
    "lib": 1
   },
   {
+   "id": "dialedtoon",
+   "n": "Dialed · צבע מצויר",
+   "s": "dl",
+   "k": "חושים",
+   "m": "◑",
+   "u": "https://dialed.gg/color2?pack=cartoons",
+   "d": "כמו צבע, עם דמויות מצוירות: משחזרים את הגוון מהזיכרון.",
+   "metric": "score",
+   "touch": true,
+   "lib": 1
+  },
+  {
+   "id": "dialedtempo",
+   "n": "Dialed · קצב",
+   "s": "dl",
+   "k": "חושים",
+   "m": "♩",
+   "u": "https://dialed.gg/tempo",
+   "d": "משחזרים קצב מהזיכרון.",
+   "metric": "score",
+   "touch": true,
+   "lib": 1
+  },
+  {
+   "id": "dialedtime",
+   "n": "Dialed · זמן",
+   "s": "dl",
+   "k": "חושים",
+   "m": "⏱",
+   "u": "https://dialed.gg/time",
+   "d": "משחזרים משך זמן שראיתם, בלי לספור.",
+   "metric": "score",
+   "touch": true,
+   "lib": 1
+  },
+  {
+   "id": "dialedshape",
+   "n": "Dialed · צורה",
+   "s": "dl",
+   "k": "חושים",
+   "m": "◇",
+   "u": "https://dialed.gg/shape",
+   "d": "בונים מחדש את הגודל והסיבוב של צורה שנעלמה.",
+   "metric": "score",
+   "touch": true,
+   "lib": 1
+  },
+  {
+   "id": "dialedpattern",
+   "n": "Dialed · תבנית",
+   "s": "dl",
+   "k": "חושים",
+   "m": "▦",
+   "u": "https://dialed.gg/pattern",
+   "d": "מחזירים למקומם אריחים שהתערבבו.",
+   "metric": "score",
+   "touch": true,
+   "lib": 1
+  },
+  {
+   "id": "moreless",
+   "n": "More/Less",
+   "s": "lg",
+   "k": "ידע",
+   "m": "±",
+   "u": "https://lessgames.com/moreless",
+   "d": "מה יותר: חיפושים, האזנות, דירוגים. חמש קטגוריות, חמישה סיבובים.",
+   "metric": "score",
+   "lib": 1
+  },
+  {
+   "id": "wordless",
+   "n": "Wordless",
+   "s": "lg",
+   "k": "מילים",
+   "m": "Wl",
+   "u": "https://lessgames.com/wordless",
+   "d": "כמו וורדל: מילה אחת ביום, וצבעים בכל ניחוש.",
+   "metric": "guesses",
+   "lib": 1
+  },
+  {
+   "id": "songless",
+   "n": "Songless",
+   "s": "lg",
+   "k": "מוזיקה",
+   "m": "So",
+   "u": "https://lessgames.com/songless",
+   "d": "מזהים שיר מקטע קצרצר, בכמה שפחות ניסיונות.",
+   "metric": "none",
+   "lib": 1
+  },
+  {
+   "id": "clueless",
+   "n": "Clueless",
+   "s": "lg",
+   "k": "מילים",
+   "m": "Cl",
+   "u": "https://lessgames.com/clueless",
+   "d": "מנחשים מילה סודית לפי כמה קרובה המשמעות של כל ניחוש.",
+   "metric": "none",
+   "lib": 1
+  },
+  {
+   "id": "guessless",
+   "n": "Guessless",
+   "s": "lg",
+   "k": "ידע",
+   "m": "Gs",
+   "u": "https://lessgames.com/guessless",
+   "d": "עוד משחק ניחוש יומי של Lessgames.",
+   "metric": "none",
+   "lib": 1
+  },
+  {
    "id": "bandle",
    "n": "Bandle",
    "s": "mu",
@@ -435,17 +563,6 @@
    "u": "https://bandle.app/",
    "d": "מזהים שיר כשהכלים נכנסים אחד אחד.",
    "metric": "guesses",
-   "lib": 1
-  },
-  {
-   "id": "songless",
-   "n": "Songless",
-   "s": "mu",
-   "k": "מוזיקה",
-   "m": "So",
-   "u": "https://lessgames.com/songless",
-   "d": "מזהים שיר מקטע קצרצר, בכמה שפחות ניסיונות.",
-   "metric": "none",
    "lib": 1
   },
   {
@@ -480,18 +597,6 @@
    "d": "מנחשים את האמן או הלהקה לפי רמזים שמתקבלים אחרי כל ניחוש.",
    "metric": "none",
    "pick": 8
-  },
-  {
-   "id": "moreless",
-   "n": "More/Less",
-   "s": "tr",
-   "k": "ידע",
-   "m": "±",
-   "u": "https://www.google.com/search?q=More%2FLess%20lessgames%20daily",
-   "d": "מה יותר: חיפושים, האזנות, דירוגים.",
-   "metric": "score",
-   "lib": 1,
-   "placeholder": true
   },
   {
    "id": "framed",

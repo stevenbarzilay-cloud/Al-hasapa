@@ -917,7 +917,9 @@ function renderHome(){
         <a class="to-lib" href="#lib">לכל הספרייה ↓</a>
       </div></div>`;
   const kinds=KINDS.filter(k=>lib.some(g=>g.k===k));
-  const chips=[["all","הכול"],["left","עוד לא"],...kinds.map(k=>[k,k])];
+  /* The sites that gather several games of their own (2.1.1: NYT, Haaretz, Dialed, More/Less), before the kinds. */
+  const fams=Object.keys(SITES).filter(s=>SITES[s].family&&lib.some(g=>g.s===s));
+  const chips=[["all","הכול"],["left","עוד לא"],...fams.map(s=>["site:"+s,SITES[s].name]),...kinds.map(k=>[k,k])];
   document.getElementById("v-home").innerHTML=`${soloNews()}<div class="tonight">${feat}${side}</div>
     <div class="lib-head" id="lib"><h2>הספרייה</h2><span class="help">${lib.length} משחקים</span><button class="tbtn" type="button" data-act="accounts">החשבונות</button><button class="tbtn" type="button" data-act="urls">הקישורים שלנו</button>
       <input id="libq" class="libq" type="search" enterkeyhint="search" placeholder="חיפוש משחק" aria-label="חיפוש משחק בספרייה ובמאגר" autocomplete="off" spellcheck="false" value="${esc(libQuery)}">
@@ -934,7 +936,8 @@ const finds=(g,q)=>!q||fold([g.n,g.d,g.k,SITES[g.s]?SITES[g.s].name:""].join(" "
 function libListHTML(lib,t){
   const q=fold(libQuery.trim());
   let list=lib;
-  if(filter==="left") list=lib.filter(g=>!playedOn(g.id,t)); else if(filter!=="all") list=lib.filter(g=>g.k===filter);
+  const ofFilter=g=>filter.startsWith("site:")?g.s===filter.slice(5):g.k===filter;
+  if(filter==="left") list=lib.filter(g=>!playedOn(g.id,t)); else if(filter!=="all") list=lib.filter(ofFilter);
   if(q) list=list.filter(g=>finds(g,q));
   let groups="";
   for(const s of [...new Set(GAMES.map(g=>g.s))]){
@@ -942,7 +945,7 @@ function libListHTML(lib,t){
     const note=s==="li"?`<em>כל אחד משחק לבד ומדביק תוצאה</em>`:"";
     groups+=`<div class="group ${s==="li"?"duel-group":""}"><h3><span>${esc(SITES[s].name)} ${note}</span><span>${gs.filter(g=>playedOn(g.id,t)).length}/${gs.length}</span></h3><ul class="rows">${gs.map(rowHTML).join("")}</ul></div>`;
   }
-  const rest=q?GAMES.filter(g=>here(g)&&!inLib(g)&&(filter==="all"||filter==="left"||g.k===filter)&&finds(g,q)):[];
+  const rest=q?GAMES.filter(g=>here(g)&&!inLib(g)&&(filter==="all"||filter==="left"||ofFilter(g))&&finds(g,q)):[];
   if(rest.length) groups+=`<div class="group more-found"><h3><span>עוד במאגר</span><span>${rest.length}</span></h3><ul class="rows">${rest.map(foundRowHTML).join("")}</ul></div>`;
   const leftN=lib.filter(g=>!playedOn(g.id,t)).length;
   const coda=q&&!groups?`<div class="coda">${IMG.cats}<b>לא מצאנו משחק כזה.</b><span class="help">נסו מילה אחרת, או "הכול" בסינון.</span></div>`

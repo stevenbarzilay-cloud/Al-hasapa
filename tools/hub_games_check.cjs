@@ -62,6 +62,17 @@ server.listen(0, '127.0.0.1', async () => {
     ok(await page.evaluate(() => document.querySelector('#libList .coda b').textContent.includes('לא מצאנו')), 'nothing found is said');
     await page.fill('#libq', '');
     ok((await rows(page)).length === all.length + 1, 'cleared: the whole library, Waffle in it');
+    // 2.1.1: the sites that gather several games are filters too, right after "all" and "not yet".
+    await page.fill('#libq', '');
+    const chips = await page.evaluate(() => [...document.querySelectorAll('.filters [data-filter]')].map(b => b.dataset.filter));
+    ok(JSON.stringify(chips.slice(2, 6)) === JSON.stringify(['site:nyt', 'site:hz', 'site:dl', 'site:lg']), 'the four sites follow "all" and "not yet": ' + chips.slice(2, 6).join(','));
+    await page.click('.filters [data-filter="site:dl"]'); await page.waitForTimeout(100);
+    found = await rows(page);
+    ok(found.length === 7 && found.every(id => id.startsWith('dialed')), "Dialed: all of its seven games, and only them (" + found.join(',') + ')');
+    await page.click('.filters [data-filter="site:lg"]'); await page.waitForTimeout(100);
+    found = await rows(page);
+    ok(JSON.stringify(found) === JSON.stringify(['moreless', 'wordless', 'songless', 'clueless', 'guessless']), 'More/Less games: its five (' + found.join(',') + ')');
+    await page.click('.filters [data-filter="all"]'); await page.waitForTimeout(100);
     // With a kind chosen, the search looks within it.
     await page.click('.filters [data-filter="היגיון"]'); await page.waitForTimeout(100);
     await page.fill('#libq', 'q');

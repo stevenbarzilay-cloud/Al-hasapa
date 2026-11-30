@@ -23,6 +23,8 @@ data class Site(
     val profile: String,
     /** Its games are shown on a TV too (2.1: LinkedIn's are each played on our own phone, and only there). */
     val onTv: Boolean = true,
+    /** A site that gathers several games of its own (2.1.1: NYT, Haaretz, Dialed, More/Less): a filter of its own beside the kinds. */
+    val family: Boolean = false,
 )
 
 data class Game(
@@ -114,7 +116,7 @@ class Catalog(val sites: Map<String, Site>, val games: List<Game>) {
         val s = JSONObject()
         for (site in sites.values) {
             s.put(site.id, JSONObject().put("name", site.name).put("color", site.color).put("account", site.account).put("label", site.label)
-                .apply { if (!site.onTv) put("tv", false) })
+                .apply { if (!site.onTv) put("tv", false); if (site.family) put("family", true) })
         }
         return JSONObject().put("sites", s).put("games", g).toString()
     }
@@ -183,6 +185,7 @@ class Catalog(val sites: Map<String, Site>, val games: List<Game>) {
                     sessionCookies = strings(o.optJSONArray("sessionCookies")),
                     profile = o.optString("profile", "games"),
                     onTv = o.optBoolean("tv", true),
+                    family = o.optBoolean("family", false),
                 )
             }
             val games = ArrayList<Game>()

@@ -8,7 +8,7 @@ Single user, sideloaded, no Play Store. The product brief is in `docs/HANDOFF-PR
 prototype that is the source of truth for look, copy, catalog and scoring is in `couch-artifact/`
 (left untouched). The app's own copy of the hub is in `app/src/main/assets/hub/`.
 
-**Version 2.1.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
+**Version 2.1.1.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
 merge), the isolated game player with persistent logins (NYT, Haaretz, and a separate LinkedIn login for each of us), the
 accounts screen, "who plays?" for head-to-head games, per-site TV display profiles, result capture (the game's own
 Share / Copy, a native result sheet, an Android share target), a once-per-evening Do Not Disturb nudge while casting,
@@ -43,6 +43,13 @@ device in the build environment); see "Check on the phone" below for exactly wha
   cursor, from איטי מאוד (a third) to מהיר.
 - `tools/hub_games_check.cjs` runs the search, a game's settings, the levels' points, the TV's library and the thousands in
   Chromium.
+- **2.1.1: sites as filters, and two sites whole.** A site that gathers several games of its own (`"family": true`: NYT Games,
+  הארץ, Dialed and More/Less games) is a filter beside the kinds, right after "הכול" ("עוד לא" too on the phone), on the phone's
+  library and over the TV's shelves. Dialed's seven games are all in the catalogue and on the shelf (Color, Color-Toon, Sound,
+  Tempo, Time, Shape, Pattern; scored out of 50 and played by touch), and lessgames.com's five under a site of their own, "More/
+  Less games" (More/Less at its own page now, Wordless, Songless, Clueless, Guessless); `CatalogUpdate` revision 4 forgets a
+  "no" or "later" for any of them, once. What Guessless is could not be found from here: its line says only that it is
+  Lessgames' daily guessing game, and its result is counted as played (its kind of result can be set in its settings).
 
 Results (`results/`):
 

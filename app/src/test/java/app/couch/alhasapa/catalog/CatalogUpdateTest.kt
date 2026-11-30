@@ -81,6 +81,21 @@ class CatalogUpdateTest {
         assertFalse(catalog.inLib(catalog.game("wend")!!, repo.snapshot()))
     }
 
+    /** 2.1.1: all of Dialed's and More/Less games' on the shelf, whatever was chosen about them before; once. */
+    @Test
+    fun everyDialedAndMoreLessGameIsOnTheShelfWhateverWasChosenBefore() {
+        context.getSharedPreferences("catalogue", Context.MODE_PRIVATE).edit().putInt("applied", 3).commit()
+        val store = Memory(stateWith(mapOf("moreless" to "no", "dialedsound" to "later", "songless" to "no", "queens" to "no", "wordle" to "no")))
+        val repo = StateRepository(store)
+        CatalogUpdate.apply(context, repo)
+        val state = repo.snapshot()
+        for (id in catalog.games.filter { it.s == "dl" || it.s == "lg" }.map { it.id }) assertTrue("$id is on the shelf", catalog.inLib(catalog.game(id)!!, state))
+        val prefs = state.getJSONObject("prefs")
+        assertEquals("revision 3 ran here already: its games are not asked again", "no", prefs.getString("queens"))
+        assertEquals("no", prefs.getString("wordle"))
+        assertEquals(1, store.writes)
+    }
+
     /** A device that never saw revision 2 gets both, in one write. */
     @Test
     fun aDeviceFromBeforeBothRevisionsGetsBoth() {

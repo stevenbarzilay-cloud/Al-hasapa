@@ -23,6 +23,7 @@ import java.io.File
 import java.time.LocalDate
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -195,8 +196,10 @@ class TvHomeRemoteTest {
         assertEquals(SEARCH_ID, c.focusedId)
         left()
         assertEquals("then all the kinds, 'all' first", kindId(null), c.focusedId)
+        repeat(model().families.size) { left() }                  // past the sites that gather several games (2.1.1)
         left()
         val first = c.focusedId!!.removePrefix(KIND_PREFIX)
+        assertFalse("a kind, not a site: $first", first.startsWith("site:"))
         ok()
         down()
         val shown = model().tonight.filter { it.kind == first }
@@ -205,11 +208,32 @@ class TvHomeRemoteTest {
         assertEquals("and the shelf holds only those", shown.last().id, focusedGame())
         left()
         assertEquals("its end", shown.last().id, focusedGame())
-        up(); right(); ok()
+        up(); repeat(model().families.size + 1) { right() }
+        assertEquals(kindId(null), c.focusedId)
+        ok()
         assertEquals("all of them again", model().tonight.size, nav.rows[1].size)
         down()
         assertEquals("back on the game the shelf was left at", shown.last().id, focusedGame())
         assertTrue(played.isEmpty())
+    }
+
+    /** 2.1.1: the sites that gather several games come right after "all": Dialed leaves all of Dialed's games, and only them. */
+    @Test
+    fun aSiteChosenOverTheShelvesLeavesOnlyItsGames() {
+        show()
+        val families = model().families.map { it.first }
+        assertEquals("NYT, Haaretz, Dialed and More/Less, in the catalogue's order", listOf("nyt", "hz", "dl", "lg"), families)
+        up(); left()
+        repeat(families.indexOf("dl") + 1) { left() }
+        assertEquals(kindId(siteFilter("dl")), c.focusedId)
+        rule.onNodeWithText("Dialed").assertIsDisplayed()
+        ok()
+        val dialed = model().tonight.filter { it.site == "dl" }
+        assertEquals(7, dialed.size)
+        assertEquals("the shelf holds Dialed's seven", dialed.map { cardId(it.id) }, nav.rows[1])
+        assertTrue("and nothing of them is among the suggestions", nav.rows[2].isEmpty())
+        down()
+        assertEquals("dialed", focusedGame())
     }
 
     /** 2.1: what is typed on the phone (its keyboard mode) searches the home; Enter goes to the first game found; ✕ clears it. */
