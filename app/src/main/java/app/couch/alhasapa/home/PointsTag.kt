@@ -5,12 +5,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -25,8 +27,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -73,6 +78,10 @@ internal const val CROWN_HIGH = -30f
 /**
  * The points on their cushion: the number as large as the cushion lets it be (measured in the cushion's own units, so larger writing on
  * the TV does not push it over the edge). [crowned]: the record was broken; [crownAt] brings the crown down from above, 0 to 1.
+ *
+ * Like the cushions on the shelves it is drawn once into a picture of its own: on the TV's home the words beside it change with every
+ * press of the remote, and the box would otherwise paint all of it again each time. That picture reaches further than the cushion's
+ * place, by half its height on every side, for the lean and for the crown on its way down (what is outside a picture is cut).
  */
 @Composable
 internal fun PointsCushion(
@@ -95,17 +104,22 @@ internal fun PointsCushion(
         )
         measurer.measure(points.toString(), style, softWrap = false, maxLines = 1)
     }
-    Canvas(modifier.size(height * (CushionArt.W / CushionArt.H), height)) {
-        rotate(LEAN) {
-            with(CushionArt) { fabric(look, Offset.Zero, unit) }
-            // In the middle by the digits themselves: they stand on the baseline, some 0.7 of the letter's size tall.
-            drawText(number, topLeft = Offset(CushionArt.W / 2 * unit - number.size.width / 2f, (CushionArt.H / 2 + tall * 0.35f) * unit - number.firstBaseline))
-            if (crowned) {
-                val at = crownAt()
-                withTransform({
-                    translate(178f * unit, (crownTop - (1f - at) * 40f) * unit)
-                    rotate(14f - (1f - at) * 24f, pivot = Offset.Zero)
-                }) { with(CushionArt) { crown(Offset.Zero, unit * 1.5f, alpha = (at * 2f).coerceIn(0f, 1f)) } }
+    val width = height * (CushionArt.W / CushionArt.H)
+    Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.requiredSize(width + height, height * 2).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            inset(height.toPx() / 2) {
+                rotate(LEAN) {
+                    with(CushionArt) { fabric(look, Offset.Zero, unit) }
+                    // In the middle by the digits themselves: they stand on the baseline, some 0.7 of the letter's size tall.
+                    drawText(number, topLeft = Offset(CushionArt.W / 2 * unit - number.size.width / 2f, (CushionArt.H / 2 + tall * 0.35f) * unit - number.firstBaseline))
+                    if (crowned) {
+                        val at = crownAt()
+                        withTransform({
+                            translate(178f * unit, (crownTop - (1f - at) * 40f) * unit)
+                            rotate(14f - (1f - at) * 24f, pivot = Offset.Zero)
+                        }) { with(CushionArt) { crown(Offset.Zero, unit * 1.5f, alpha = (at * 2f).coerceIn(0f, 1f)) } }
+                    }
+                }
             }
         }
     }
@@ -163,7 +177,7 @@ internal fun PointsStamp(text: String, size: TextUnit) {
     val shape = RoundedCornerShape(6.dp)
     Text(
         text, fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.Bold, color = Palette.Red, maxLines = 1,
-        modifier = Modifier.padding(top = 1.dp, bottom = 2.dp).rotate(LEAN).background(Palette.Cream, shape).border(BorderStroke(2.dp, Palette.Red), shape).padding(horizontal = 9.dp),
+        modifier = Modifier.padding(vertical = 3.dp).rotate(LEAN).background(Palette.Cream, shape).border(BorderStroke(2.dp, Palette.Red), shape).padding(horizontal = 9.dp),
     )
 }
 
