@@ -8,7 +8,7 @@ Single user, sideloaded, no Play Store. The product brief is in `docs/HANDOFF-PR
 prototype that is the source of truth for look, copy, catalog and scoring is in `couch-artifact/`
 (left untouched). The app's own copy of the hub is in `app/src/main/assets/hub/`.
 
-**Version 2.2.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
+**Version 2.3.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
 merge), the isolated game player with persistent logins (NYT, Haaretz, and a separate LinkedIn login for each of us), the
 accounts screen, "who plays?" for head-to-head games, per-site TV display profiles, result capture (the game's own
 Share / Copy, a native result sheet, an Android share target), a once-per-evening Do Not Disturb nudge while casting,
@@ -93,8 +93,8 @@ device in the build environment); see "Check on the phone" below for exactly wha
     chosen in the game stays); larger pixels; its scan lines gone and its endless decorations played once.
   - *Lighter sound* (`SoundScript`, `light`): the same music computed at 24 kHz with a shorter echo, less than a third of the work, and
     twice as loud with its peaks rounded off (the site makes it very quiet).
-  - After: 24 pictures a second (13 in the heaviest scene), a press waits for nothing, no gaps in the sound, at eight times slower
-    either. The report (ⓘ) says what the box itself makes of it ("drawing on wonderhop.io, made lighter for the TV: …").
+  - After: 26 pictures a second (13 in the heaviest scene), a press waits for nothing, no gaps in the sound; at eight times slower
+    20 and 9, and still no wait and no gaps. The report (ⓘ) says what the box itself makes of it ("drawing on wonderhop.io, made lighter for the TV: …").
   - The other site of that name, wonderhop.to, is light by itself; only the three layers it blends over the whole screen are gone.
   - `tools/lean_check.cjs` draws random pictures of every kind twice, by the browser alone and lean, and compares every dot;
     `tools/sound_check.cjs` checks the lighter sound.
@@ -300,7 +300,7 @@ visiting, and where the result of the game in front goes.
 
 ## Build
 
-Requirements: JDK 17+ (21 works), Android SDK with platform `android-37.2` and build-tools `37.0.0`.
+Requirements: JDK 17+ (21 works), Android SDK with platform `android-37.2` and build-tools `36.0.0` (the ones the Android plugin asks for).
 Android Studio installs those for you. If you open this folder in Android Studio and it asks to
 update the Android Gradle Plugin or the SDK, let it.
 

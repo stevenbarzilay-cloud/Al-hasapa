@@ -280,14 +280,33 @@ class TvHomeLookTest {
                 rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
             }
             assertEquals(what, 2, layouts.size)
-            assertTrue("cut: $what", layouts.none { it.hasVisualOverflow })
+            assertTrue(
+                "cut: $what: " + layouts.map { "${it.size}, ${it.lineCount} lines ${it.multiParagraph.height} px tall, too wide ${it.didOverflowWidth}, too tall ${it.didOverflowHeight}" },
+                layouts.none { it.hasVisualOverflow },
+            )
         }
         // The longest sentences of the catalogue, wherever they stand, and the longest name.
         val all = model().tonight + model().more
         val hard = all.sortedByDescending { it.description.length }.take(6) + all.maxBy { it.title.length }
-        for (card in hard) { rule.runOnIdle { c.focus(cardId(card.id)) }; rule.waitForIdle(); rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals(card.title); whole(card.title) }
-        for (id in listOf(ACCOUNTS_ID, MORE_ID, SETTINGS_ID, PAW_ID, INFO_ID)) { rule.runOnIdle { c.focus(id) }; rule.waitForIdle(); whole(id) }
+        fun all(at: String) {
+            for (id in listOf(ACCOUNTS_ID, MORE_ID, SETTINGS_ID, PAW_ID, INFO_ID)) { rule.runOnIdle { c.focus(id) }; rule.waitForIdle(); whole("$at: $id") }
+            for (card in hard) { rule.runOnIdle { c.focus(cardId(card.id)) }; rule.waitForIdle(); rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals(card.title); whole("$at: ${card.title}") }
+        }
+        all("as designed")
+        rule.runOnIdle { c.focus(cardId(hard.first().id)) }
         preview("tv-home-about.png")
+        // And written at every other size the TV's settings let one choose, 85 to 125 percent.
+        for (percent in 85..125 step 5) { rule.runOnIdle { c.uiScale = percent / 100f }; rule.waitForIdle(); all("at $percent%") }
+        // At the largest the home is longer than the screen. Back from its foot to the evening's shelf, the whole top is there with it.
+        rule.runOnIdle { c.focus(INFO_ID) }; rule.waitForIdle()
+        rule.runOnIdle { c.focus(cardId(model().tonight.first().id)) }; rule.waitForIdle()
+        for (tag in listOf(POINTS_TAG, DETAIL_KICKER, DETAIL_SUMMARY)) {
+            val box = rule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().let { androidx.compose.ui.geometry.Rect(it.positionInWindow, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+            assertTrue("$tag is whole on the screen: $box", box.top >= 0f && box.bottom <= 1080f && box.left >= 0f && box.right <= 1920f)
+        }
+        val shelf = cushion(model().tonight.first())!!
+        assertTrue("and the shelf: $shelf", shelf.top > 0f && shelf.bottom <= 1080f && shelf.height > 200f)
+        preview("tv-home-large.png")
     }
 
     private fun preview(name: String) {

@@ -12,7 +12,7 @@ import java.util.Locale
  * are empty or hold one small thing, and a floor is six hundred copies one dot high. A desktop does not notice. With every thread six
  * times slower, about as a TV box runs it, that was 8 pictures a second on the first screen and 4 in the heaviest one, in slow motion
  * (the game's clock moves at most a twentieth of a second a picture), the page's thread always full, and every press waiting for it a
- * tenth to a quarter of a second. With what is here: 24 and 13, and a press waits for nothing.
+ * tenth to a quarter of a second. With what is here: 26 and 13, and a press waits for nothing.
  *
  * Three things, none of which knows anything about the game:
  *  - [RECTS]: what cannot be seen is not painted. Rectangles and layers outside the canvas are skipped, empty layers too, a layer is

@@ -65,7 +65,7 @@ private val NumberColor = Color(0xFFFFF9EC)
 private const val LEAN = -3f
 
 /** Where the crown sits on the home, in the cushion's units: on its corner, and no higher than the line over the row. */
-private const val CROWN_LOW = -12f
+private const val CROWN_LOW = -6f
 
 /** And where there is room above the cushion (as on the phone). */
 internal const val CROWN_HIGH = -30f
@@ -144,15 +144,15 @@ internal fun PointsTag(standing: Standing, height: Dp, modifier: Modifier = Modi
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         PointsCushion(standing.points, crowned = standing.kind == Standing.Kind.RECORD, height = height)
-        Column(Modifier.widthIn(min = 132.dp, max = 190.dp).width(IntrinsicSize.Max)) {
-            Text(stringResource(R.string.points_label), fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1)
-            if (saying.stamp) PointsStamp(saying.text, 17.sp)
+        Column(Modifier.widthIn(min = 140.dp, max = 190.dp).width(IntrinsicSize.Max)) {
+            Text(stringResource(R.string.points_label), fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1)
+            if (saying.stamp) PointsStamp(saying.text, 19.sp)
             else Text(
-                saying.text, fontSize = if (saying.text.length > 17) 15.sp else 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
+                saying.text, fontSize = if (saying.text.length > 17) 17.sp else 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (chase) Goal(standing)
-            else saying.after?.let { Text(it, fontSize = 13.sp, lineHeight = 16.sp, color = Palette.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            else saying.after?.let { Text(it, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -173,13 +173,13 @@ private fun Goal(s: Standing) {
     val track = Palette.Tint
     val fill = Palette.Red
     Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.weight(1f).height(6.dp)) {
+        Canvas(Modifier.weight(1f).height(7.dp)) {
             val round = CornerRadius(size.height / 2)
             val part = size.width * (s.points / (s.best + 1f)).coerceIn(0f, 1f)
             drawRoundRect(track, cornerRadius = round)
             drawRoundRect(fill, topLeft = Offset(size.width - part, 0f), size = Size(part, size.height), cornerRadius = round)
         }
-        Canvas(Modifier.size(17.dp, 14.dp)) { with(CushionArt) { crown(Offset.Zero, size.width / CushionArt.CROWN_W) } }
-        Text("${s.best}", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2)
+        Canvas(Modifier.size(20.dp, 16.dp)) { with(CushionArt) { crown(Offset.Zero, size.width / CushionArt.CROWN_W) } }
+        Text("${s.best}", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2)
     }
 }

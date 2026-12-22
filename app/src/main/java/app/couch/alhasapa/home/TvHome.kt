@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -188,8 +189,8 @@ private val ShelfTop = 3.dp
 private val ShelfHeight = ShelfTop + CushionHeight + Around * 2 + 5.dp
 
 private val LogoHeight = 38.dp
-/** (2.1: a little lower than it was, so the row of search and kinds has room and the home still fits one screen.) */
-private val PictureHeight = 64.dp
+/** (2.3: 77, as tall as the home still fits one screen with: the evening's points stand beside it, and a sentence may take two lines.) */
+private val PictureHeight = 77.dp
 
 const val CARD_PREFIX = "home-"
 /** The search at the top (2.1; a bar of its own in the top line since 2.2), the on-screen keyboard, and clearing it. */
@@ -344,7 +345,13 @@ fun TvHome(
 
     // Everything fits a TV screen; on a smaller window the page scrolls to the row in focus.
     val sections = remember { List(6) { BringIntoViewRequester() } }
-    LaunchedEffect(focusRow) { if (focusRow != null) sections[focusRow].bringIntoView() }
+    LaunchedEffect(focusRow) {
+        if (focusRow == null) return@LaunchedEffect
+        // Up to the evening's shelf there is room for the whole top as well, also when written as large as it gets: the points and the
+        // words about the game in focus come back with it, not only the shelf.
+        if (focusRow <= 3) sections[0].bringIntoView()
+        sections[focusRow].bringIntoView()
+    }
     val wall = model.wall
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(
@@ -459,33 +466,36 @@ private fun Person(style: PieceStyle, name: String) {
     }
 }
 
-/** A sentence longer than this is written smaller, so that it is whole beside the points. */
-private const val LONG_SUMMARY = 64
+/** One line of writing, given [tall] and no more: the font asks for a third over its size, air that this row needs for its words. */
+private fun Modifier.line(tall: Dp) = fillMaxWidth().height(tall).wrapContentHeight(Alignment.CenterVertically, unbounded = true)
 
 /**
  * Under the top line: at the right what the button in focus is (its kind and site, its name, a sentence about it), and at the left,
  * under the names and starting at the same margin as they do, the picture of the two of us on the couch. Between them, since 2.3, the
- * evening's points: they were a few small words over the shelf.
+ * evening's points: they were a few small words over the shelf. Whatever is said beside them is whole, on two lines if it has to be.
  */
 @Composable
 private fun Hero(detail: Detail?, model: HomeModel) {
-    val long = (detail?.summary?.length ?: 0) > LONG_SUMMARY
-    // (2.2: a strip lower than it was, the two rows of filters under it.)
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 2.dp).height(PictureHeight + 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Written larger than designed (the TV's settings) there is less room beside the points: a line more, in a taller row. (The home is
+    // longer than the screen then in any case, and moves to the row in focus.)
+    val larger = (LocalTv.current?.uiScale ?: 1f) > 1f
+    val kicker = detail?.kicker.orEmpty()
+    val title = detail?.title.orEmpty()
+    // The app's own buttons have no kind and no site; what they are for takes that line's room as well.
+    val lines = if (!larger) 2 else if (kicker.isEmpty()) 4 else 3
+    val row = PictureHeight + if (larger) 26.dp else 4.dp
+    Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 2.dp).height(row), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 20.dp)) {
-            // The app's own buttons have no kind and no site; what they are for takes that line's room instead.
-            val kicker = detail?.kicker.orEmpty()
             if (kicker.isNotEmpty()) Text(
-                kicker, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_KICKER),
+                kicker, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Right, modifier = Modifier.line(16.dp).testTag(DETAIL_KICKER),
             )
             Text(
-                detail?.title.orEmpty(), fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, letterSpacing = (-0.02).em, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_TITLE),
+                title, fontSize = if (larger && title.length > 16) 18.sp else 24.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, letterSpacing = (-0.02).em, textAlign = TextAlign.Right, modifier = Modifier.line(26.dp).testTag(DETAIL_TITLE),
             )
             Text(
-                detail?.summary.orEmpty(), fontSize = if (long) 13.sp else 15.sp, lineHeight = if (long) 16.sp else 18.sp, color = Palette.Ink2,
-                maxLines = if (kicker.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis,
+                detail?.summary.orEmpty(), fontSize = 15.sp, lineHeight = 18.sp, color = Palette.Ink2, maxLines = lines, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_SUMMARY),
             )
         }
