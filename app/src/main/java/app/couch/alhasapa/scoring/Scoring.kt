@@ -185,7 +185,10 @@ object Scoring {
     }
 
     /** Up to 10 points for how well they played (JS Math.round semantics: halves round up). */
-    fun resultPts(log: JSONObject, id: String, r: Result?, day: String?): Int {
+    fun resultPts(log: JSONObject, id: String, r: Result?, day: String?): Int = resultPts(r, { bestTime(log, id, day) }, { bestScore(log, id, day) })
+
+    /** [bestTime] and [bestScore]: the best of the game's other evenings, asked for only by the results that are measured against it. */
+    private inline fun resultPts(r: Result?, bestTime: () -> Double?, bestScore: () -> Double?): Int {
         if (r == null || r.fail) return 0
         return when (r.kind) {
             "guesses" -> {
@@ -195,7 +198,7 @@ object Scoring {
             "mistakes" -> tableAt(intArrayOf(10, 7, 4, 2), r.v)
             "hints" -> tableAt(intArrayOf(10, 7, 5, 3), r.v)
             "time" -> {
-                val b = bestTime(log, id, day)
+                val b = bestTime()
                 if (b == null || r.v < b) 10 else if (r.v <= b * 1.25) 7 else 5
             }
             "words" -> minOf(10, maxOf(2, jsRound(14 - r.v * 2)))
@@ -203,7 +206,7 @@ object Scoring {
             "score" -> {
                 val m = r.max
                 if (m != null && m > 0) minOf(10, maxOf(1, jsRound(10.0 * r.v / m)))
-                else { val b = bestScore(log, id, day); if (b == null || r.v >= b) 10 else if (r.v >= b * 0.8) 7 else 5 }
+                else { val b = bestScore(); if (b == null || r.v >= b) 10 else if (r.v >= b * 0.8) 7 else 5 }
             }
             else -> 5
         }
@@ -221,9 +224,12 @@ object Scoring {
      * 2 points for playing (nothing for a head-to-head entry, which has its own scoreboard) plus the result's points, times the game's
      * difficulty on that evening (2.1, see [levelOn]; [levels] null: as the prototype counted, times 1).
      */
-    fun entryPts(log: JSONObject, id: String, entry: JSONObject?, day: String?, levels: JSONObject? = null): Int {
+    fun entryPts(log: JSONObject, id: String, entry: JSONObject?, day: String?, levels: JSONObject? = null): Int =
+        entryPts(id, entry, day, levels) { r -> resultPts(log, id, r, day) }
+
+    private inline fun entryPts(id: String, entry: JSONObject?, day: String?, levels: JSONObject?, result: (Result?) -> Int): Int {
         if (entry == null || (entry.has("d") && !entry.isNull("d"))) return 0
-        return weighed(2 + resultPts(log, id, Result.fromJson(entry.optJSONObject("r")), day), levelOn(levels, id, day))
+        return weighed(2 + result(Result.fromJson(entry.optJSONObject("r"))), levelOn(levels, id, day))
     }
 
     fun dayPts(log: JSONObject, day: String, levels: JSONObject? = null): Int {
@@ -231,6 +237,55 @@ object Scoring {
         var sum = 0
         for (id in d.keys()) sum += entryPts(log, id, d.optJSONObject(id), day, levels)
         return sum
+    }
+
+    /** The best of one game's results and the evening it was on, and the best of its other evenings ([less]: a time, less is better). */
+    private class Best(private val less: Boolean) {
+        private var day: String? = null
+        private var v = 0.0
+        private var next: Double? = null
+        private fun beats(a: Double, b: Double) = if (less) a < b else a > b
+
+        fun add(x: Double, on: String) {
+            val second = next
+            if (day == null) { day = on; v = x }
+            else if (beats(x, v)) { next = v; day = on; v = x }
+            else if (second == null || beats(x, second)) next = x
+        }
+
+        fun without(on: String): Double? = if (day == on) next else v
+    }
+
+    /**
+     * What [dayPts] gives for every evening there is, all at once (2.3, for the record; the hub's allDayPts). A time, and a score with no
+     * whole, are measured against the best of the game's other evenings, so each game's best is found first, in one pass, and the next
+     * best after it for the evening that holds the best itself. (Asking [dayPts] about each evening would go through the whole log again
+     * for every such result, on the TV box's main thread.)
+     */
+    fun evenings(log: JSONObject, levels: JSONObject? = null): Map<String, Int> {
+        val times = HashMap<String, Best>()
+        val scores = HashMap<String, Best>()
+        for (day in log.keys()) {
+            val games = log.optJSONObject(day) ?: continue
+            for (id in games.keys()) {
+                val r = games.optJSONObject(id)?.optJSONObject("r") ?: continue
+                if (r.optBoolean("fail", false) || !r.has("v") || r.isNull("v")) continue
+                when (r.optString("kind")) {
+                    "time" -> times.getOrPut(id) { Best(less = true) }.add(r.optDouble("v"), day)
+                    "score" -> if (!r.has("max")) scores.getOrPut(id) { Best(less = false) }.add(r.optDouble("v"), day)
+                }
+            }
+        }
+        val out = HashMap<String, Int>()
+        for (day in log.keys()) {
+            val games = log.optJSONObject(day) ?: continue
+            var sum = 0
+            for (id in games.keys()) {
+                sum += entryPts(id, games.optJSONObject(id), day, levels) { r -> resultPts(r, { times[id]?.without(day) }, { scores[id]?.without(day) }) }
+            }
+            out[day] = sum
+        }
+        return out
     }
 
     /**

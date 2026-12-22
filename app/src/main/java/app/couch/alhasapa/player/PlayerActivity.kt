@@ -38,6 +38,7 @@ import app.couch.alhasapa.display.DisplayStore
 import app.couch.alhasapa.results.ResultStore
 import app.couch.alhasapa.diag.Flight
 import app.couch.alhasapa.scoring.Scoring
+import app.couch.alhasapa.scoring.Standing
 import app.couch.alhasapa.results.ResultDraft
 import app.couch.alhasapa.results.Cheers
 import app.couch.alhasapa.results.Cheer
@@ -257,12 +258,10 @@ class PlayerActivity : ComponentActivity() {
         val hadBest = Scoring.bestTime(before.optJSONObject("log") ?: JSONObject(), game.id, today()) != null
         val o = ResultStore.save(app.repo, game, today(), session.who, input)
         if (tv.enabled) {
-            val after = app.repo.snapshot()
-            val evening = Scoring.dayPts(after.optJSONObject("log") ?: JSONObject(), today(), after.optJSONObject("levels"))
-            Cheers.of(o, kind, hadBest, evening)?.let { return it }
+            Cheers.of(o, kind, hadBest, before = Standing.of(before, today()), evening = Standing.of(app.repo.snapshot(), today()))?.let { return it }
         }
         val msg = when (o) {
-            is ResultStore.Outcome.Saved -> getString(R.string.result_saved_pts, o.points)
+            is ResultStore.Outcome.Saved -> o.record?.let { getString(R.string.result_saved_record, o.points, it) } ?: getString(R.string.result_saved_pts, o.points)
             ResultStore.Outcome.MarkedOnly -> getString(R.string.result_marked)
             ResultStore.Outcome.Nothing -> getString(R.string.result_nothing)
             is ResultStore.Outcome.DuelSide -> when (o.winner) {

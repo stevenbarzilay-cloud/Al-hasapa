@@ -74,7 +74,7 @@ import app.couch.alhasapa.catalog.Catalog
 import app.couch.alhasapa.data.CouchState
 import app.couch.alhasapa.data.PieceStyle
 import app.couch.alhasapa.data.PiecesConfig
-import app.couch.alhasapa.scoring.Scoring
+import app.couch.alhasapa.scoring.Standing
 import app.couch.alhasapa.tv.LocalTv
 import app.couch.alhasapa.tv.Zone
 import app.couch.alhasapa.tv.tvTarget
@@ -114,7 +114,8 @@ data class HomeModel(
     val day: String,
     val done: Int,
     val total: Int,
-    val points: Int,
+    /** The evening's couch points, and how they stand against our other evenings (2.3). */
+    val standing: Standing,
     val nameA: String,
     val nameB: String,
     val pieceA: PieceStyle,
@@ -158,7 +159,7 @@ data class HomeModel(
                 day = date.format(DateTimeFormatter.ofPattern("EEEE, d 'ב'MMMM", HEBREW)),
                 done = shelf.count { it.played },
                 total = shelf.size,
-                points = Scoring.dayPts(state.optJSONObject("log") ?: JSONObject(), day, state.optJSONObject("levels")),
+                standing = Standing.of(state, day),
                 nameA = a, nameB = b, couch = app.couch.alhasapa.data.Couches.name(state),
                 pieceA = pieceA, pieceB = pieceB,
                 tonight = shelf.filter { !it.played } + shelf.filter { it.played },
@@ -216,7 +217,7 @@ const val DETAIL_SUMMARY = "home:detail-summary"
 
 fun cardId(gameId: String) = CARD_PREFIX + gameId
 
-/** What the top of the home says about the button in focus. */
+/** What the top of the home says about the button in focus; one of the app's own buttons has no [kicker]. */
 private data class Detail(val kicker: String, val title: String, val summary: String)
 
 /**
@@ -325,13 +326,12 @@ fun TvHome(
     // What is said at the top about the button in focus: a game, or one of the app's own buttons. While the focus is somewhere that
     // is not the home's (the information panel's own button), what was said last stays.
     val played = stringResource(R.string.home_played)
-    val appName = stringResource(R.string.app_name)
     val abouts = mapOf(
-        ACCOUNTS_ID to Detail(appName, stringResource(R.string.home_accounts), stringResource(R.string.home_about_accounts)),
-        MORE_ID to Detail(appName, stringResource(R.string.home_more_settings), stringResource(R.string.home_about_more)),
-        INFO_ID to Detail(appName, stringResource(R.string.tv_info_title), stringResource(R.string.home_about_info)),
-        SETTINGS_ID to Detail(appName, stringResource(R.string.home_tv_settings), stringResource(R.string.home_about_tv_settings)),
-        PAW_ID to Detail(appName, stringResource(R.string.home_paw), stringResource(R.string.home_about_paw)),
+        ACCOUNTS_ID to Detail("", stringResource(R.string.home_accounts), stringResource(R.string.home_about_accounts)),
+        MORE_ID to Detail("", stringResource(R.string.home_more_settings), stringResource(R.string.home_about_more)),
+        INFO_ID to Detail("", stringResource(R.string.tv_info_title), stringResource(R.string.home_about_info)),
+        SETTINGS_ID to Detail("", stringResource(R.string.home_tv_settings), stringResource(R.string.home_about_tv_settings)),
+        PAW_ID to Detail("", stringResource(R.string.home_paw), stringResource(R.string.home_about_paw)),
     )
     val said = remember { arrayOfNulls<Detail>(1) }
     val now = remember(focusedId, model) {
@@ -367,7 +367,7 @@ fun TvHome(
             Column(Modifier.bringIntoViewRequester(sections[3])) {
                 ShelfTitle(
                     stringResource(R.string.home_tonight),
-                    (if (model.couch.isNotEmpty()) model.couch + " · " else "") + model.day + " · " + stringResource(R.string.home_progress, model.done, model.total) + " · " + stringResource(R.string.panel_points, model.points),
+                    (if (model.couch.isNotEmpty()) model.couch + " · " else "") + model.day + " · " + stringResource(R.string.home_progress, model.done, model.total),
                 )
                 if (tonight.isEmpty()) {
                     val none = if (finding) stringResource(if (more.isEmpty()) R.string.home_found_none else R.string.home_found_none_here) else stringResource(R.string.home_empty)
@@ -459,17 +459,24 @@ private fun Person(style: PieceStyle, name: String) {
     }
 }
 
+/** A sentence longer than this is written smaller, so that it is whole beside the points. */
+private const val LONG_SUMMARY = 64
+
 /**
  * Under the top line: at the right what the button in focus is (its kind and site, its name, a sentence about it), and at the left,
- * under the names and starting at the same margin as they do, the picture of the two of us on the couch.
+ * under the names and starting at the same margin as they do, the picture of the two of us on the couch. Between them, since 2.3, the
+ * evening's points: they were a few small words over the shelf.
  */
 @Composable
 private fun Hero(detail: Detail?, model: HomeModel) {
+    val long = (detail?.summary?.length ?: 0) > LONG_SUMMARY
     // (2.2: a strip lower than it was, the two rows of filters under it.)
     Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 2.dp).height(PictureHeight + 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 28.dp)) {
-            Text(
-                detail?.kicker.orEmpty(), fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1,
+        Column(Modifier.weight(1f).padding(end = 20.dp)) {
+            // The app's own buttons have no kind and no site; what they are for takes that line's room instead.
+            val kicker = detail?.kicker.orEmpty()
+            if (kicker.isNotEmpty()) Text(
+                kicker, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink2, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_KICKER),
             )
             Text(
@@ -477,10 +484,13 @@ private fun Hero(detail: Detail?, model: HomeModel) {
                 overflow = TextOverflow.Ellipsis, letterSpacing = (-0.02).em, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_TITLE),
             )
             Text(
-                detail?.summary.orEmpty(), fontSize = 15.sp, lineHeight = 18.sp, color = Palette.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                detail?.summary.orEmpty(), fontSize = if (long) 13.sp else 15.sp, lineHeight = if (long) 16.sp else 18.sp, color = Palette.Ink2,
+                maxLines = if (kicker.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().testTag(DETAIL_SUMMARY),
             )
         }
+        PointsTag(model.standing, PictureHeight + 2.dp)
+        Spacer(Modifier.width(14.dp))
         Picture(HomeArt.Picture.COUPLE, PictureHeight, stringResource(R.string.home_couple, model.nameA, model.nameB), pieces = model.pieceA to model.pieceB)
     }
 }

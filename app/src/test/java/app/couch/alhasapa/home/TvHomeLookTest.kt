@@ -201,7 +201,7 @@ class TvHomeLookTest {
         val m = model()
         for (text in listOf("המדף של הערב", "עוד משחקים", "התחברות לאתרים", "הגדרות ועוד", "גדלים וסמן", "🐾 עכבר בשלט", "מידע לתיקון תקלות")) rule.onNodeWithText(text).assertIsDisplayed()
         rule.onNodeWithText("שיחקנו 0 מתוך ${m.total}", substring = true).assertIsDisplayed()      // the evening's count
-        rule.onNodeWithText("נקודות ספה", substring = true).assertIsDisplayed()                     // the score
+        rule.onNodeWithText("נקודות ספה הערב").assertIsDisplayed()                                  // the score
         rule.onNodeWithText("נובמבר", substring = true).assertIsDisplayed()                         // the day
         rule.onNodeWithText("האפליקציה שבו ישנה (1.9.0)", substring = true).assertIsDisplayed()     // the line about the phone
         rule.runOnIdle { older = null }
@@ -209,6 +209,92 @@ class TvHomeLookTest {
         // Nothing needs scrolling down for: the foot ends above the bottom of the screen with a margin for TVs that crop the picture.
         val foot = rule.onNodeWithText("התחברות לאתרים").fetchSemanticsNode().boundsInWindow
         assertTrue("$foot", foot.bottom <= 1080f - 40f)
+    }
+
+    /** An evening worth [pts] points: results of 2 and up to 10 each, on games of the shelf. */
+    private fun evening(pts: Int): JSONObject = JSONObject().also { games ->
+        var left = pts
+        for (id in listOf("wordle", "connections", "krillion", "bandle", "strands", "catfishing", "hzconn", "dialed")) {
+            val p = minOf(12, left)
+            if (p < 3) break
+            games.put(id, JSONObject().put("w", "").put("t", 1L).put("r", JSONObject().put("v", p - 2).put("max", 10).put("fail", false).put("kind", "score")))
+            left -= p
+        }
+        check(left == 0) { "$pts" }
+    }
+
+    private fun evenings(tonight: Int) = app.couch.alhasapa.TestCouch.state().also { s ->
+        val log = JSONObject().put("2026-11-20", evening(58)).put("2026-11-22", evening(36))
+        if (tonight > 0) log.put(CouchState.dayKey(date), evening(tonight))
+        s.put("log", log)
+    }
+
+    /** 2.3: the points were a few small words over the shelf; now the largest thing in the row of the picture of us, with the record. */
+    @Test
+    fun theEveningsPointsStandInThePicturesRowWithHowFarTheRecordIs() {
+        state = evenings(35)
+        show()
+        fun box(tag: String) = rule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        fun said() = rule.onNodeWithTag(POINTS_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.single()
+        val picture = rule.onNode(hasContentDescription("משחקים יחד על הספה", substring = true)).fetchSemanticsNode().boundsInWindow
+        val points = box(POINTS_TAG)
+        assertTrue("in the picture's row: $points, $picture", points.top < picture.bottom && points.bottom > picture.top)
+        assertTrue("beside it, not over it: $points, $picture", points.left >= picture.right)
+        assertTrue("and beside what is said about the game in focus: ${box(DETAIL_SUMMARY)}", box(DETAIL_SUMMARY).left >= points.right)
+        assertTrue("large, as tall as the picture: $points", points.height >= picture.height)
+        assertEquals("35 נקודות ספה הערב. עוד 24 לשיא חדש. השיא: 58", said())
+        rule.onNodeWithText("עוד 24 לשיא חדש").assertIsDisplayed()
+        // The day and the count stay over the shelf, without the points.
+        rule.onNodeWithText("שיחקנו 3 מתוך", substring = true).assertIsDisplayed()
+        // The remote passes over it: it is no button.
+        assertTrue(nav.rows.flatten().none { it == POINTS_TAG })
+        preview("tv-home-points.png")
+        // One more game: as many as the record, then more than it; the focus stays on the games.
+        rule.runOnIdle { state = evenings(58) }; rule.waitForIdle()
+        assertEquals("58 נקודות ספה הערב. תיקו עם השיא. עוד נקודה ושוברים", said())
+        rule.runOnIdle { state = evenings(71) }; rule.waitForIdle()
+        assertEquals("71 נקודות ספה הערב. שיא חדש. הקודם: 58", said())
+        rule.onNodeWithText("שיא חדש!").assertIsDisplayed()
+        assertEquals("the row keeps its place whatever is said in it", points.top, box(POINTS_TAG).top, 1f)
+        assertTrue(focusedGame() != null)
+        preview("tv-home-record.png")
+        // In another pair of colours, and before anything was played this evening.
+        rule.runOnIdle {
+            state = evenings(0).also { it.put("pieces", JSONObject().put("a", JSONObject().put("shape", "star").put("color", "teal")).put("b", JSONObject().put("shape", "heart").put("color", "mustard"))) }
+            app.couch.alhasapa.ui.theme.Palette.follow(pieces.styleFor(state, "a"), pieces.styleFor(state, "b"))
+        }
+        rule.waitForIdle()
+        assertEquals("0 נקודות ספה הערב. השיא שלנו: 58. 20 בנובמבר", said())
+        preview("tv-home-points-teal.png")
+        rule.runOnIdle { app.couch.alhasapa.ui.theme.Palette.follow(pieces.styleFor(null, "a"), pieces.styleFor(null, "b")) }
+    }
+
+    /** What is said about any game, and what an app's button is for, is whole beside the points: nothing ends in "…". */
+    @Test
+    fun everySentenceAtTheTopIsWholeBesideThePoints() {
+        state = evenings(35)
+        show()
+        fun whole(what: String) {
+            val layouts = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            for (tag in listOf(DETAIL_TITLE, DETAIL_SUMMARY)) {
+                rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            }
+            assertEquals(what, 2, layouts.size)
+            assertTrue("cut: $what", layouts.none { it.hasVisualOverflow })
+        }
+        // The longest sentences of the catalogue, wherever they stand, and the longest name.
+        val all = model().tonight + model().more
+        val hard = all.sortedByDescending { it.description.length }.take(6) + all.maxBy { it.title.length }
+        for (card in hard) { rule.runOnIdle { c.focus(cardId(card.id)) }; rule.waitForIdle(); rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals(card.title); whole(card.title) }
+        for (id in listOf(ACCOUNTS_ID, MORE_ID, SETTINGS_ID, PAW_ID, INFO_ID)) { rule.runOnIdle { c.focus(id) }; rule.waitForIdle(); whole(id) }
+        preview("tv-home-about.png")
+    }
+
+    private fun preview(name: String) {
+        rule.waitForIdle()
+        val dir = File("build/previews").apply { mkdirs() }
+        val img = rule.onRoot().captureToImage().asAndroidBitmap()
+        File(dir, name).outputStream().use { img.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** 2.1: the home as it is drawn, with the row of search and kinds, and with a search typed (to look at: build/previews). */

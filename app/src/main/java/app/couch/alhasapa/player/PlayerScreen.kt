@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -66,6 +68,11 @@ import app.couch.alhasapa.tv.LocalTv
 import app.couch.alhasapa.tv.tvPage
 import app.couch.alhasapa.tv.VideoChrome
 import app.couch.alhasapa.display.DisplayLayout
+import app.couch.alhasapa.home.CROWN_HIGH
+import app.couch.alhasapa.home.PointsCushion
+import app.couch.alhasapa.home.PointsStamp
+import app.couch.alhasapa.home.pointsSaying
+import app.couch.alhasapa.scoring.Standing
 import app.couch.alhasapa.display.DisplayMode
 import app.couch.alhasapa.display.ScaledFrame
 import app.couch.alhasapa.display.DisplayProfile
@@ -97,8 +104,9 @@ private const val PAGE_ANSWER_MS = 800L
 /** How long "save the result" waits for the game to hand its result over after its share button was pressed for us. */
 private const val CAPTURE_WAIT_MS = 1_800L
 
-/** How long the celebration of a saved result stays. */
+/** How long the celebration of a saved result stays, and of one that broke our record (2.3: there is more to see). */
 private const val CHEER_MS = 2_800L
+private const val CHEER_RECORD_MS = 4_800L
 
 /** The dock's "save the result" button, where the focus goes when a game's end screen comes up. */
 const val RESULT_ID = "dock:result"
@@ -425,7 +433,7 @@ fun PlayerScreen(
     // After the celebration, the notes left for this game, one by one.
     var notes by remember { mutableStateOf<List<app.couch.alhasapa.tv.NoteView>>(emptyList()) }
     val latestNotesFor by androidx.compose.runtime.rememberUpdatedState(notesFor)
-    LaunchedEffect(cheer) { if (cheer != null) { delay(CHEER_MS); cheer = null; if (tv != null) notes = latestNotesFor() } }
+    LaunchedEffect(cheer) { if (cheer != null) { delay(if (cheer?.broke == true) CHEER_RECORD_MS else CHEER_MS); cheer = null; if (tv != null) notes = latestNotesFor() } }
     // A game played alone (1.11): its card after the result is saved, until it is put away.
     var solo by remember { mutableStateOf<app.couch.alhasapa.results.SoloOutcome?>(null) }
     val latestSoloAgain by androidx.compose.runtime.rememberUpdatedState(soloAgain)
@@ -692,7 +700,7 @@ fun PlayerScreen(
         // A saved result on the TV: the points and a word about them, in the middle, for a moment.
         AnimatedVisibility(visible = cheer != null && tv != null, modifier = Modifier.align(Alignment.Center), enter = enter, exit = exit) {
             val c = cheer
-            if (c != null) CheerCard(c)
+            if (c != null) CheerCard(c, reduceMotion)
         }
 
         // Then a note one of us left the other for this game, if there is one (each read once).
@@ -711,17 +719,36 @@ fun PlayerScreen(
     }
 }
 
+/**
+ * What a saved result is worth and a word about it, and under them (2.3) the evening's points on their cushion, as on the home, with how
+ * the record stands. When this result broke the record, the crown comes down on the cushion's corner.
+ */
 @Composable
-private fun CheerCard(c: app.couch.alhasapa.results.Cheer) {
+internal fun CheerCard(c: app.couch.alhasapa.results.Cheer, reduceMotion: Boolean) {
+    val crown = remember(c) { Animatable(if (c.broke && !reduceMotion) 0f else 1f) }
+    LaunchedEffect(crown) { if (crown.value < 1f) { delay(CROWN_AFTER_MS); crown.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 220f)) } }
+    val saying = pointsSaying(c.evening)
     Column(
         Modifier.clip(RoundedCornerShape(28.dp)).background(Palette.Ink.copy(alpha = 0.95f)).padding(horizontal = 40.dp, vertical = 26.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(stringResource(R.string.cheer_points, c.points), fontSize = 46.sp, fontWeight = FontWeight.Bold, color = Palette.Cream)
         Text(stringResource(c.line), fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Palette.Cream)
-        Text(stringResource(R.string.cheer_evening, c.evening), fontSize = 22.sp, color = Palette.Pink)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Row(Modifier.padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                PointsCushion(c.evening.points, crowned = c.evening.kind == Standing.Kind.RECORD, height = 92.dp, crownTop = CROWN_HIGH, crownAt = { crown.value })
+                Column {
+                    Text(stringResource(R.string.points_label), fontSize = 18.sp, color = Palette.Cream.copy(alpha = 0.8f))
+                    if (saying.stamp) PointsStamp(saying.text, 26.sp) else Text(saying.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.Cream)
+                    saying.after?.let { Text(it, fontSize = 18.sp, color = Palette.Pink) }
+                }
+            }
+        }
     }
 }
+
+/** The card is there for a moment before the crown comes down. */
+private const val CROWN_AFTER_MS = 450L
 
 @Composable
 private fun LoadErrorPanel(detail: String, onRetry: () -> Unit, onChrome: () -> Unit, onClose: () -> Unit) {

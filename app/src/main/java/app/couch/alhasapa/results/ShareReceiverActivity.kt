@@ -250,7 +250,7 @@ class ShareReceiverActivity : ComponentActivity() {
 
     private fun save(app: CouchApp, game: Game, day: String, who: String?, input: ResultInput, couple: Couple) {
         val msg = when (val o = ResultStore.save(app.repo, game, day, who, input)) {
-            is ResultStore.Outcome.Saved -> getString(R.string.result_saved_pts, o.points)
+            is ResultStore.Outcome.Saved -> o.record?.let { getString(R.string.result_saved_record, o.points, it) } ?: getString(R.string.result_saved_pts, o.points)
             ResultStore.Outcome.MarkedOnly -> getString(R.string.result_marked)
             ResultStore.Outcome.Nothing -> getString(R.string.result_nothing)
             is ResultStore.Outcome.DuelSide -> when (o.winner) {

@@ -201,8 +201,13 @@ internal object CushionArt {
             listOf(accent("M0 0h67L30 43Z"), bright(circle(201f, 28f, 16f)), line("M0 134h9v-13h12v-12h11"), bright("M179 152q8-34 49-46l5 16q-25 3-31 30Z")),
             listOf(line("m1 32 15 13 14-14 13 13 11-11"), bright("M165 8q16 28 57 30l-6-25Z"), bright("m0 138 33-31 10 32Z"), accent(circle(216f, 104f, 13f))),
             listOf(accent(circle(22f, 67f, 15f)), bright("M160 0h64v54Q196 22 160 20Z"), bright("M0 132q20-26 47-26l-8 20q-18 3-23 15Z"), line("M193 149v-13h14v-15h14v-12")),
+            // The points' own (2.3), of the third: no game has it (see CushionColors.raw), and it keeps to the corners, away from the number.
+            listOf(accent("M0 0h67L30 43Z"), bright(circle(203f, 28f, 16f)), line("M15 122h11v-12h11V98h11"), accent("M183 152q8-30 45-40l5 14q-23 3-29 26Z")),
         )
     }
+
+    /** The print of the evening's points (see [PointsCushion]). */
+    const val POINTS_PRINT = 5
 
     private val shade: Path by lazy { path("M5 82Q11 111 30 127Q52 140 112 136Q158 139 195 126Q211 120 224 101L230 153H0Z") }
     private val shine: Path by lazy { path("M21 21Q57 5 107 9Q63 10 42 19Q33 22 26 29Z") }
@@ -275,8 +280,25 @@ internal object CushionArt {
         }
     }
 
-    /** Draws the cushion into a box of [W] by [H] units, [unit] pixels each, whose top left corner is at [at]. */
+    /** Draws a game's cushion into a box of [W] by [H] units, [unit] pixels each, whose top left corner is at [at]. */
     fun DrawScope.cushion(look: CushionLook, category: Category, played: Boolean, at: Offset, unit: Float) {
+        fabric(look, at, unit)
+        withTransform({ translate(at.x, at.y); scale(unit, unit, pivot = Offset.Zero) }) {
+            withTransform({ translate(ICON_X, ICON_Y); scale(ICON_SCALE, ICON_SCALE, pivot = Offset.Zero) }) {
+                val icon = icons.getValue(category)
+                drawPath(icon.lines, look.type, style = Stroke(1.65f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                icon.dots?.let { drawPath(it, look.type) }
+            }
+            if (played) {
+                // Played this evening: the stamp the old card had, on the cushion's corner.
+                drawCircle(Palette.Ink, radius = 15f, center = Offset(198f, 30f))
+                drawPath(tick, Palette.Cream, style = Stroke(3.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+
+    /** The cushion itself, with nothing on it: its fabric and print, the shading, the edge and the folds. */
+    fun DrawScope.fabric(look: CushionLook, at: Offset, unit: Float) {
         val edge = edges[look.outline]
         withTransform({ translate(at.x, at.y); scale(unit, unit, pivot = Offset.Zero) }) {
             drawPath(edge, look.base)
@@ -296,18 +318,21 @@ internal object CushionArt {
             drawPath(edge, LINE, style = Stroke(2.6f, join = StrokeJoin.Round))
             drawPath(folds, LINE, style = Stroke(1.8f, cap = StrokeCap.Round))
             drawPath(faintFolds, LINE, alpha = .55f, style = Stroke(1f, cap = StrokeCap.Round))
-            withTransform({ translate(ICON_X, ICON_Y); scale(ICON_SCALE, ICON_SCALE, pivot = Offset.Zero) }) {
-                val icon = icons.getValue(category)
-                drawPath(icon.lines, look.type, style = Stroke(1.65f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                icon.dots?.let { drawPath(it, look.type) }
-            }
-            if (played) {
-                // Played this evening: the stamp the old card had, on the cushion's corner.
-                drawCircle(Palette.Ink, radius = 15f, center = Offset(198f, 30f))
-                drawPath(tick, Palette.Cream, style = Stroke(3.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
         }
     }
 
     private val tick: Path by lazy { path("M190.5 30.5l5.5 5.5 10-11.5") }
+
+    /** The record's crown (2.3; the hub's CROWN, the same), in a box of [CROWN_W] by [CROWN_H]. */
+    const val CROWN_W = 36f
+    const val CROWN_H = 29f
+    private val crown: Path by lazy { path("M5 25 2.5 8 11 14.5 18 3l7 11.5L33.5 8 31 25q-13 3.5-26 0Z") }
+    private val GOLD = Color(0xFFE6B53A)
+
+    /** The crown, its box's top left corner at [at], [unit] pixels to each of its units. */
+    fun DrawScope.crown(at: Offset, unit: Float, alpha: Float = 1f) = withTransform({ translate(at.x, at.y); scale(unit, unit, pivot = Offset.Zero) }) {
+        drawPath(crown, GOLD, alpha = alpha)
+        drawPath(crown, Palette.Ink, alpha = alpha, style = Stroke(2.4f, join = StrokeJoin.Round))
+        drawCircle(Palette.Ink, radius = 2f, center = Offset(18f, 18.5f), alpha = alpha)
+    }
 }

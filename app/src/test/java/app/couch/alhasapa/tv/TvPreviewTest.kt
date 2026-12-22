@@ -104,6 +104,26 @@ class TvPreviewTest {
         org.junit.Assert.assertTrue(File(dir, "tv-dock-paw.png").length() > 5_000)
     }
 
+    /** 2.3: a result celebrated in a game, on the way to the record and when it broke it (the crown down on the cushion). */
+    @Test
+    fun drawTheCelebrationOfAResult() {
+        val chase = app.couch.alhasapa.scoring.Standing(47, 58, "2026-11-20", app.couch.alhasapa.scoring.Standing.Kind.CHASE)
+        val record = app.couch.alhasapa.scoring.Standing(71, 58, "2026-11-20", app.couch.alhasapa.scoring.Standing.Kind.RECORD)
+        rule.setContent {
+            AlHasapaTheme {
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Palette.Cream), androidx.compose.foundation.layout.Arrangement.SpaceEvenly, androidx.compose.ui.Alignment.CenterVertically) {
+                    app.couch.alhasapa.player.CheerCard(app.couch.alhasapa.results.Cheer(10, app.couch.alhasapa.R.string.cheer_great, chase), reduceMotion = false)
+                    app.couch.alhasapa.player.CheerCard(app.couch.alhasapa.results.Cheer(12, app.couch.alhasapa.R.string.cheer_bullseye, record, broke = true), reduceMotion = false)
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(3_000); rule.waitForIdle()
+        val dir = File("build/previews").apply { mkdirs() }
+        val img = rule.onRoot().captureToImage().asAndroidBitmap()
+        File(dir, "tv-celebration.png").outputStream().use { img.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        org.junit.Assert.assertTrue(File(dir, "tv-celebration.png").length() > 5_000)
+    }
+
     @Test
     fun drawTheHome() {
         val c = TvController(true, 2f)

@@ -18,6 +18,7 @@ import app.couch.alhasapa.tv.InputMode
 import app.couch.alhasapa.remote.TypedKeys
 import app.couch.alhasapa.results.SAVE_ID
 import java.time.LocalDate
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -221,6 +222,31 @@ class PlayerTvDockTest {
         rule.onNodeWithText(context.getString(R.string.cheer_points, 10)).assertIsDisplayed()
         rule.onNodeWithText(str(R.string.cheer_great)).assertIsDisplayed()
         scenario!!.onActivity { org.junit.Assert.assertNull("the sheet let go of the keys", it.remote.textSink) }
+    }
+
+    /** 2.3: the evening's points on their cushion, and when this result broke our record, that it did, for long enough to see it. */
+    @Test
+    fun aResultThatBreaksOurRecordIsCelebratedAsOneWithTheRecordBeforeIt() {
+        val yesterday = CouchState.dayKey(LocalDate.now().minusDays(1))
+        app.repo.update { st ->
+            st.put("log", JSONObject())
+            CouchState.setEntry(st, yesterday, "wordle", JSONObject().put("w", "").put("t", 1L).put("r", JSONObject().put("v", 7).put("max", 10).put("fail", false).put("kind", "score")))
+        }
+        launch("catfishing")
+        button(str(R.string.player_result)).performClick()
+        rule.mainClock.advanceTimeBy(2_000); rule.waitForIdle()
+        scenario!!.onActivity { it.remote.remoteInput(TypedKeys.deliveries("8/10")) }
+        scenario!!.onActivity { it.remote.remoteInput(listOf(Delivery.Code(android.view.KeyEvent.KEYCODE_ENTER))) }
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.cheer_points, 10)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.points_record)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.points_before, 9)).assertIsDisplayed()
+        // It stays longer than an ordinary celebration (2.8 seconds), and goes by itself.
+        rule.mainClock.advanceTimeBy(3_500); rule.waitForIdle()
+        rule.onNodeWithText(str(R.string.points_record)).assertIsDisplayed()
+        rule.mainClock.advanceTimeBy(2_500); rule.waitForIdle()
+        rule.onNodeWithText(str(R.string.points_record)).assertDoesNotExist()
+        app.repo.update { st -> st.put("log", JSONObject()) }
     }
 
     @Test

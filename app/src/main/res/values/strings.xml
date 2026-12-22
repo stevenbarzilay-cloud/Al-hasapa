@@ -80,6 +80,7 @@
     <string name="result_clear">למחוק תוצאה</string>
     <string name="result_cancel">ביטול</string>
     <string name="result_saved_pts">נשמר. %1$d נקודות ספה.</string>
+    <string name="result_saved_record">נשמר. %1$d נקודות ספה. שיא חדש לערב: %2$d!</string>
     <string name="result_marked">סומן בלי תוצאה.</string>
     <string name="result_duel_win">%1$s לקח את %2$s.</string>
     <string name="result_duel_tie">תיקו. נדיר.</string>
@@ -196,6 +197,20 @@
     <string name="home_tonight">המדף של הערב</string>
     <string name="home_more">עוד משחקים</string>
     <string name="home_progress">שיחקנו %1$d מתוך %2$d</string>
+    <!-- The evening's points and the record (2.3), in the words of the phone's home (POINTS_SAY in assets/hub/index.html). -->
+    <string name="points_label">נקודות ספה הערב</string>
+    <string name="points_none">מחכות למשחק הראשון</string>
+    <string name="points_wait">השיא שלנו: %1$d</string>
+    <string name="points_first">קובעים שיא ראשון</string>
+    <string name="points_to_one">עוד נקודה לשיא חדש</string>
+    <string name="points_to">עוד %1$d לשיא חדש</string>
+    <string name="points_month">שיא החודש!</string>
+    <string name="points_tie">תיקו עם השיא!</string>
+    <string name="points_tie_more">עוד נקודה ושוברים</string>
+    <string name="points_record">שיא חדש!</string>
+    <string name="points_before">הקודם: %1$d</string>
+    <string name="points_best">השיא: %1$d</string>
+    <string name="points_said">%1$d נקודות ספה הערב</string>
     <string name="home_played">שיחקנו הערב</string>
     <string name="home_fav">מועדף</string>
     <string name="home_empty">המדף ריק. אפשר להוסיף משחקים ב״הגדרות ועוד״.</string>
@@ -269,7 +284,7 @@
     <string name="tv_hint_search">מקלידים בטלפון (מצב מקלדת), או ⌨ למקלדת על המסך</string>
     <string name="home_search_for">🔍 %1$s</string>
     <string name="home_search_clear">✕ ניקוי</string>
-    <string name="home_found_none">לא מצאנו משחק כזה. אפשר לנקות את החיפוש, או לבחור "הכול".</string>
+    <string name="home_found_none">לא מצאנו משחק כזה. אפשר לנקות את החיפוש, או לבטל סינון בלחיצה נוספת עליו.</string>
     <string name="home_found_none_here">על המדף של הערב אין משחק כזה. יש במדף שמתחת.</string>
     <string name="tvset_smaller">להקטין</string>
     <string name="tvset_larger">להגדיל</string>
@@ -346,7 +361,6 @@
     <string name="cheer_tomorrow">מחר זה שלנו 💪</string>
     <string name="cheer_best">שיא חדש! ⏱️</string>
     <string name="cheer_points">+%1$d נקודות ספה</string>
-    <string name="cheer_evening">הערב: %1$d</string>
     <string name="cheer_marked">סימנו ששיחקנו</string>
     <string name="kb_save_result">🏁 המשחק נגמר: לשמור את התוצאה בטלוויזיה</string>
 

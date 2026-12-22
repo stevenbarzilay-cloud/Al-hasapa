@@ -4,13 +4,14 @@ import app.couch.alhasapa.catalog.Game
 import app.couch.alhasapa.data.CouchState
 import app.couch.alhasapa.data.StateRepository
 import app.couch.alhasapa.scoring.Scoring
+import app.couch.alhasapa.scoring.Standing
 import org.json.JSONObject
 
 /** Writes results into the state exactly the way the hub does (same shapes, `t` on everything so histories merge). */
 object ResultStore {
     sealed interface Outcome {
-        /** Together game, result saved. */
-        data class Saved(val points: Int) : Outcome
+        /** Together game, result saved; [record]: the evening's points in all, when this very result broke our record (2.3). */
+        data class Saved(val points: Int, val record: Int? = null) : Outcome
 
         /** Together game ticked without a result. */
         data object MarkedOnly : Outcome
@@ -52,7 +53,9 @@ object ResultStore {
             cur.put("t", now)
             CouchState.setEntry(s, day, game.id, cur)
         }
-        return if (draft.result != null) Outcome.Saved(draft.points) else Outcome.MarkedOnly
+        if (draft.result == null) return Outcome.MarkedOnly
+        val evening = Standing.of(repo.snapshot(), day)
+        return Outcome.Saved(draft.points, evening.points.takeIf { evening.brokeSince(Standing.of(before, day)) })
     }
 
     /** Removes the result (not the tick), or a head-to-head side. */

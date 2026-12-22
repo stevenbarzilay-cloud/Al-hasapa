@@ -9,6 +9,7 @@ import java.time.LocalDate
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import app.couch.alhasapa.scoring.Scoring
+import app.couch.alhasapa.scoring.Standing
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -96,9 +97,26 @@ class ResultsTest {
         assertEquals(app.couch.alhasapa.R.string.cheer_good, app.couch.alhasapa.results.Cheers.line(5, k, false))
         assertEquals(app.couch.alhasapa.R.string.cheer_fun, app.couch.alhasapa.results.Cheers.line(2, k, false))
         assertEquals(app.couch.alhasapa.R.string.cheer_tomorrow, app.couch.alhasapa.results.Cheers.line(0, k, false))
-        val c = app.couch.alhasapa.results.Cheers.of(ResultStore.Outcome.Saved(12), k, false, 30)!!
-        assertEquals(12, c.points); assertEquals(30, c.evening)
-        assertEquals(null, app.couch.alhasapa.results.Cheers.of(ResultStore.Outcome.DuelSide("a"), k, false, 30))
+        fun evening(points: Int, kind: Standing.Kind) = Standing(points, 40, "2026-11-20", kind)
+        val chase = evening(18, Standing.Kind.CHASE)
+        val c = Cheers.of(ResultStore.Outcome.Saved(12), k, false, chase, evening(30, Standing.Kind.CHASE))!!
+        assertEquals(12, c.points); assertEquals(30, c.evening.points); assertFalse(c.broke)
+        assertEquals(null, Cheers.of(ResultStore.Outcome.DuelSide("a"), k, false, chase, chase))
+        // The record (2.3): celebrated by the result that broke it, and not by the ones after it.
+        val record = evening(42, Standing.Kind.RECORD)
+        assertTrue(Cheers.of(ResultStore.Outcome.Saved(12), k, false, evening(30, Standing.Kind.CHASE), record)!!.broke)
+        assertTrue("a game marked without a result can break it too", Cheers.of(ResultStore.Outcome.MarkedOnly, k, false, evening(40, Standing.Kind.TIE), record)!!.broke)
+        assertFalse(Cheers.of(ResultStore.Outcome.Saved(9), k, false, record, evening(51, Standing.Kind.RECORD))!!.broke)
+    }
+
+    @Test
+    fun aResultThatBreaksTheEveningsRecordSaysSoAndTheNextOneDoesNot() {
+        val r = repo()
+        fun played(id: String, pts: Int) = JSONObject().put("w", "").put("t", 1L).put("r", JSONObject().put("v", pts - 2).put("max", 10).put("fail", false).put("kind", "score")).let { id to it }
+        r.update { s -> for ((id, e) in listOf(played("strands", 12), played("bandle", 5))) CouchState.setEntry(s, "2026-11-20", id, e) }          // our record: 17
+        assertEquals("9 of 17: nothing to announce", ResultStore.Outcome.Saved(9), ResultStore.save(r, g("wordle"), day, null, input(text = "Wordle 1,620 3/6")))
+        assertEquals("9 and 12 break it", ResultStore.Outcome.Saved(12, record = 21), ResultStore.save(r, g("catfishing"), day, null, input(text = "10/10")))
+        assertEquals("broken already", ResultStore.Outcome.Saved(10), ResultStore.save(r, g("dialed"), day, null, input(text = "41.23/50")))
     }
 
     @Test
