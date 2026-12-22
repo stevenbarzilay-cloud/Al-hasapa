@@ -77,6 +77,52 @@ class DisplayScriptTest {
         // As on the TV for Dialed: its blurs and frosted glass out (tools/light_check.cjs).
         File(dir, "display-tv-dialed.js").writeText(DisplayScript.build(profileOf("https://dialed.gg/color"), tv = true))
         assertTrue(File(dir, "display-tv-dialed.js").readText().contains("__couchLight"))
+        // As on the TV for Wonderhop: its world drawn lean, at a pace the box can keep (tools/lean_check.cjs).
+        File(dir, "display-tv-wonderhop.js").writeText(DisplayScript.build(profileOf("https://wonderhop.io/"), tv = true))
+        File(dir, "lean-take.js").writeText(LeanCanvas.TAKE)
+        assertTrue(File(dir, "display-tv-wonderhop.js").readText().contains("__couchPace"))
+    }
+
+    @Test
+    fun onATvWonderhopIsDrawnLeanAndNoOtherSiteIs() {
+        val hop = profileOf("https://wonderhop.io/")
+        assertTrue(hop.tvLean); assertTrue(hop.tvLight); assertTrue(hop.tvLightSound)
+        assertEquals(0.75, hop.tvPixelRatio, 0.0); assertEquals(2.0, hop.tvLift, 0.0)
+        val tv = DisplayScript.build(hop, tv = true)
+        for (part in listOf("__couchRects", "__couchPace", "__couchRatio", "wh-niveau-graphique", "monde__crt")) assertTrue(part, tv.contains(part))
+        // In place before the page's own first line, and before anything of ours asks for a picture.
+        assertTrue(tv.indexOf("__couchRatio") < tv.indexOf("__couchRects") && tv.indexOf("__couchRects") < tv.indexOf("__couchPace"))
+        // The site's own level is a JSON text inside a JSON text: it comes out of the script as it went in.
+        assertEquals("{\"n\":\"leger\",\"a\":600}", hop.tvStorage["wh-niveau-graphique"])
+        // It draws; it does not read the page or send anything out.
+        for (banned in listOf("innerText", "cookie", "sessionStorage", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "eval(", "password", "location"))
+            assertFalse("the lean canvas must not use $banned", (LeanCanvas.RECTS + LeanCanvas.PACE).contains(banned))
+        // Every page of the site and whatever was saved for one; never on a phone, never saved, never for another site.
+        assertTrue(profiles.resolve("https://www.wonderhop.io/fr/", JSONObject().put("wonderhop.io/fr", hop.copy(zoom = 110).toJson())).profile.tvLean)
+        val phone = DisplayScript.build(hop)
+        for (part in listOf("__couchRects", "__couchPace", "__couchRatio", "localStorage", "monde__crt", "__couchLight")) assertFalse(part, phone.contains(part))
+        for (k in hop.toJson().keys()) assertFalse("$k is about the box, not about how a page is shown", k.startsWith("tv"))
+        for (url in listOf("https://krillion.io/", "https://dialed.gg/sound", "https://www.nytimes.com/games/wordle/index.html", "https://notwonderhop.io/")) {
+            val p = profileOf(url)
+            assertFalse(url, p.tvLean || p.tvLightSound || p.tvPixelRatio > 0 || p.tvLift > 1 || p.tvCss.isNotEmpty())
+            assertFalse(url, DisplayScript.build(p, tv = true).contains("__couchRects"))
+        }
+    }
+
+    @Test
+    fun theOtherWonderhopIsLightByItselfAndLosesOnlyItsScreenWideLayers() {
+        val to = profileOf("https://wonderhop.to/")
+        assertTrue(to.tvLight); assertFalse(to.tvLean); assertFalse(to.tvLightSound); assertEquals(1.0, to.tvLift, 0.0)
+        val tv = DisplayScript.build(to, tv = true)
+        assertTrue(tv.contains("world-scanlines")); assertFalse(tv.contains("__couchRects")); assertFalse(tv.contains("__couchPace"))
+    }
+
+    @Test
+    fun whatIsSavedForASiteCannotSwitchOnWhatOnlyTheTableMay() {
+        // A saved display (or an imported one) that names the TV's fields is not listened to: they come from the app's own table only.
+        val saved = JSONObject().put("example.org", JSONObject().put("tvLean", true).put("tvCss", "*{display:none}").put("tvLift", 4).put("tvPixelRatio", .2).put("tvLightSound", true).put("tvLight", true))
+        val p = profiles.resolve("https://example.org/", saved).profile
+        assertFalse(p.tvLean || p.tvLightSound || p.tvLight); assertEquals("", p.tvCss); assertEquals(1.0, p.tvLift, 0.0); assertEquals(0.0, p.tvPixelRatio, 0.0)
     }
 
     @Test

@@ -156,10 +156,10 @@ object SoundPolicy {
  * game can live in one), [PageBusy] with it.
  */
 object SoundInjector {
-    /** True when the scripts are registered for document start; false when this WebView cannot do that (the caller then runs them as each page begins). */
-    fun install(view: WebView, mode: SoundScript.Mode, withResultWatch: Boolean = false): Boolean = runCatching {
+    /** [sound] is what [SoundScript.build] made for this site. True when the scripts are registered for document start; false when this WebView cannot do that (the caller then runs them as each page begins). */
+    fun install(view: WebView, sound: String, withResultWatch: Boolean = false): Boolean = runCatching {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(view, SoundScript.build(mode), setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(view, sound, setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(view, PageBusy.INSTALL, setOf("*"))
             // The end of a game (its own share button on the screen), for "save the result": see ResultWatch.
             if (withResultWatch) WebViewCompat.addDocumentStartJavaScript(view, app.couch.alhasapa.results.ResultWatch.INSTALL, setOf("*"))

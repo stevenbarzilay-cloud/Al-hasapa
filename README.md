@@ -73,6 +73,34 @@ device in the build environment); see "Check on the phone" below for exactly wha
   open is open in the next game. Slim, the two stand one under the other, each group's icons under its own.
 - `tools/hub_games_check.cjs` runs the two rows, letting go, favourites and "a long time" in Chromium.
 
+**2.3 (the evening's points, large; Wonderhop on the TV).**
+
+- **The couch points of the evening** stand in the picture's row, on the phone's home and on the TV's, as a cushion of the app's own
+  cloth and colours with the number on it (`PointsTag` / `PointsCushion`; the phone's in the hub's page), and beside it what the
+  number means tonight: "עוד 24 לשיא חדש" with a bar that fills up, "שיא החודש!", "תיקו עם השיא!", and when the best evening of all
+  is beaten "שיא חדש!", with a crown on the cushion and the old record under it. In a game on the TV, a result that breaks the
+  record is celebrated as one: the crown comes down on the cushion (`CheerCard`). What a record is, is decided in one place
+  (`scoring/Standing.kt`, and the same rules in the hub's page; `standing_cases.json` is played by the tests of both): the best
+  evening among those before tonight, out of the evenings the app keeps (400 days).
+- **Wonderhop** ("very laggy, stuttering and slow, and its sound isn't heard"). The site paints a moving pixel-art world and computes
+  its music live. Tried in Chromium with every thread slowed (`display_profiles.json` has the whole story in its `_note`): at six
+  times slower, about as the box runs it, its first screen drew 8 pictures a second and its heaviest scene 4, a press waited 0.1 to
+  0.25 s, and the sound had gaps; at eight times slower there was no sound at all, because the part that computes it was never ready
+  in time. On a TV it now gets, all from the table and only for this site:
+  - *Lean drawing* (`display/LeanCanvas.kt`): what falls outside the screen and layers that hold nothing are not painted, hundreds of
+    tiny squares and one-dot-high strips are put together into one picture first (the result is the same dots), at most 30 pictures a
+    second with a rest after each, so the remote is answered in between; its own lightest graphics level from the start (a level
+    chosen in the game stays); larger pixels; its scan lines gone and its endless decorations played once.
+  - *Lighter sound* (`SoundScript`, `light`): the same music computed at 24 kHz with a shorter echo, less than a third of the work, and
+    twice as loud with its peaks rounded off (the site makes it very quiet).
+  - After: 24 pictures a second (13 in the heaviest scene), a press waits for nothing, no gaps in the sound, at eight times slower
+    either. The report (ⓘ) says what the box itself makes of it ("drawing on wonderhop.io, made lighter for the TV: …").
+  - The other site of that name, wonderhop.to, is light by itself; only the three layers it blends over the whole screen are gone.
+  - `tools/lean_check.cjs` draws random pictures of every kind twice, by the browser alone and lean, and compares every dot;
+    `tools/sound_check.cjs` checks the lighter sound.
+  - *Not known from here:* how fast the box really is. If it still stutters, the report's line says how many pictures a second it
+    draws and what each one costs. If there is no sound: the site's own speaker button, top right, remembers being switched off.
+
 Results (`results/`):
 
 - **Capture.** On the game's own sites only, a script injected at document start wraps `navigator.share`,
@@ -964,7 +992,7 @@ marks them "קישור זמני"; replace them under "הקישורים שלנו"
 | `app/src/main/res/font/` | IBM Plex Sans Hebrew for native screens (the hub has its own copy in `assets/hub/fonts/`) |
 | `app/src/main/assets/games.json` | The game catalogue (sites and games). Normally you only change a game's `u` (its link), or edit it in the app ("הקישורים שלנו") |
 | `app/src/main/assets/display_profiles.json` | How each site is shown on the TV (mode, zoom, banner CSS) |
-| `tools/` | `make_illustration_masks.py` (illustration masks), `extract_catalog.mjs` (the catalogue as it first came from the prototype), `gen_scoring_vectors.mjs` (golden vectors recorded from the prototype's own scoring), `display_check.cjs`, `sound_check.cjs`, `capture_check.cjs`, `enter_check.cjs`, `tvnav_check.cjs`, `hub_settings_check.cjs` and `hub_games_check.cjs` (the injected scripts and the hub's settings page, run in real Chromium) |
+| `tools/` | `make_illustration_masks.py` (illustration masks), `extract_catalog.mjs` (the catalogue as it first came from the prototype), `gen_scoring_vectors.mjs` (golden vectors recorded from the prototype's own scoring), `display_check.cjs`, `light_check.cjs`, `lean_check.cjs`, `sound_check.cjs`, `capture_check.cjs`, `result_check.cjs`, `enter_check.cjs`, `tvnav_check.cjs`, `hub_settings_check.cjs`, `hub_games_check.cjs`, `hub_modes_check.cjs`, `hub_solo_check.cjs` and `hub_points_check.cjs` (the injected scripts and the hub's pages, run in real Chromium) |
 | `THIRD_PARTY/` | Font license (SIL OFL 1.1) |
 | `couch-artifact/` | The original prototype and the Haaretz layout bug screenshots, kept verbatim |
 

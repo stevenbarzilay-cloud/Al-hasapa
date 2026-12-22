@@ -43,6 +43,20 @@ class SoundTest {
     }
 
     @Test
+    fun onlyASiteThatNamesItGetsItsSoundMadeTheLighterWayAndLouder() {
+        val usual = SoundScript.build(SoundScript.Mode.PLAYBACK)
+        assertTrue("by itself nothing of it is on", usual.contains("RATE=0, ECHO=0, LIFT=1.0;"))
+        val light = SoundScript.build(SoundScript.Mode.PLAYBACK, light = true, lift = 2.0)
+        assertTrue(light.contains("MODE='playback', RATE=24000, ECHO=0.8, LIFT=2.0;"))
+        assertTrue("with the longest buffer too", SoundScript.build(SoundScript.Mode.LONG, light = true).contains("MODE='long', RATE=24000, ECHO=0.8, LIFT=1.0;"))
+        assertFalse("nothing left to fill in", Regex("__[A-Z]+__").containsMatchIn(light))
+        // Where the site's profile says so, and nowhere else.
+        val profiles = app.couch.alhasapa.display.DisplayProfiles(File("src/main/assets/display_profiles.json").readText())
+        assertTrue(profiles.resolve("https://wonderhop.io/", null).profile.tvLightSound)
+        assertFalse(profiles.resolve("https://dialed.gg/sound", null).profile.tvLightSound)
+    }
+
+    @Test
     fun theNumbersBecomeOneLineOfTheReport() {
         val r = SoundProbe.parse(reading())!!
         assertEquals("playback", r.mode); assertEquals(48000, r.sampleRate); assertEquals(95.0, r.seconds, 0.01); assertTrue(r.counted)
@@ -116,6 +130,7 @@ class SoundTest {
     fun dumpScriptsForTheBrowserCheck() {
         val dir = File("build/display-scripts").apply { mkdirs() }
         for (m in SoundScript.Mode.entries) File(dir, "sound-${m.id}.js").writeText(SoundScript.build(m))
+        File(dir, "sound-light.js").writeText(SoundScript.build(SoundScript.Mode.PLAYBACK, light = true, lift = 2.0))
         File(dir, "sound-take.js").writeText(SoundScript.TAKE)
         assertTrue(File(dir, "sound-playback.js").length() > 1_000)
     }

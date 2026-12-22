@@ -1,6 +1,6 @@
 // Real-Chromium check of the script that looks after a page's sound on the TV (SoundScript): a page that asks for no particular audio
 // buffer gets a longer one, a page that asks for a long one keeps its own, nothing about the audio context looks different to the
-// page, and the numbers for the report come out in the shape the app reads.
+// page, and the numbers for the report come out in the shape the app reads. And the lighter, louder sound one site gets (Wonderhop).
 // The same for the script that counts how hard a page works the box (PageBusy).
 // 1) ./gradlew :app:testPhoneDebugUnitTest --tests "app.couch.alhasapa.player.*"           (writes app/build/display-scripts/sound-*.js, busy-*.js)
 // 2) node tools/sound_check.cjs app/build/display-scripts                                    (needs the `playwright` package)
@@ -77,6 +77,46 @@ const probe = () => {
     const before = await t.p.evaluateHandle(() => window.AudioContext);
     await t.p.evaluate(fs.readFileSync(`${dir}/sound-${mode}.js`, 'utf8'));
     ok(await t.p.evaluate(b => window.AudioContext === b && typeof window.__couchSound.take === 'function', before), `${mode}: run twice, it is there once`);
+    await t.close();
+  }
+  // The lighter sound (Wonderhop): computed at 24 kHz, a long echo cut short and to one channel, all of it twice as loud but never harsh.
+  {
+    const t = await page(browser, 'light');
+    const R = await t.p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), steps = [], mk = BaseAudioContext.prototype.createWaveShaper;
+      BaseAudioContext.prototype.createWaveShaper = function () { const w = mk.call(this); steps.push(w); return w; };
+      const c = new AudioContext(), own = new AudioContext({ sampleRate: 44100 }), out = { rate: c.sampleRate, own: own.sampleRate };
+      const hall = (x, secs, ch) => { const b = x.createBuffer(ch, Math.round(secs * x.sampleRate), x.sampleRate); for (let k = 0; k < ch; k++) b.getChannelData(k).fill(k ? -.5 : .5); return b; };
+      const long = c.createConvolver(), b = hall(c, 3.2, 2); long.buffer = b; out.same = long.buffer === b;
+      const short = c.createConvolver(), sb = hall(c, .5, 2); short.buffer = sb; out.shortSame = short.buffer === sb; long.buffer = null; out.none = long.buffer === null; long.buffer = b;
+      // A tone, heard where it goes out; then taken off the speakers.
+      const at = async (freq, gain) => { const o = c.createOscillator(), g = c.createGain(), a = c.createAnalyser(); a.fftSize = 2048; o.frequency.value = freq; g.gain.value = gain; const back = o.connect(g).connect(c.destination); steps[0].connect(a); o.start(); await wait(350);
+        const d = new Float32Array(2048); a.getFloatTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); g.disconnect(c.destination); await wait(150); a.getFloatTimeDomainData(d); let q = 0; for (const v of d) q = Math.max(q, Math.abs(v)); steps[0].disconnect(a); o.stop(); return { m, q, back: back === c.destination }; };
+      out.quiet = await at(300, .1); out.loud = await at(300, 1); out.steps = steps.length;
+      // Sound computed ahead, for a file or a buffer, is left alone: its rate, its echo and how loud it is.
+      const off = new OfflineAudioContext(2, 48000 * 2, 48000), k = off.createConvolver(), s = off.createBufferSource(), one = off.createBuffer(1, 1, 48000); one.getChannelData(0)[0] = 1; s.buffer = one; k.normalize = false; k.buffer = hall(off, 1.6, 2); s.connect(k).connect(off.destination); s.start();
+      const r = await off.startRendering(), d = r.getChannelData(1); let last = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > .01) last = i; out.offline = { secs: last / 48000, v: d[24000], ch: r.numberOfChannels };
+      return out;
+    });
+    ok(R.rate === 24000 && R.own === 44100, `light: computed at 24 kHz, unless the page asks for a rate itself (${R.rate}, ${R.own})`);
+    ok(R.same && R.shortSame && R.none, 'light: the page still finds the echo it gave, and none after taking it out');
+    ok(Math.abs(R.quiet.m - .2) < .02, `light: a quiet tone goes out twice as loud (0.1 became ${R.quiet.m.toFixed(2)})`);
+    ok(R.loud.m > .9 && R.loud.m < 1, `light: a loud one is rounded off below the most there is (1 became ${R.loud.m.toFixed(2)})`);
+    ok(R.quiet.q < .001 && R.quiet.back && R.steps === 1, 'light: taking a sound off the speakers works as always, and there is one step for the whole page');
+    ok(Math.abs(R.offline.secs - 1.6) < .02 && Math.abs(R.offline.v + .5) < .01, `light: sound computed ahead is not touched (an echo of ${R.offline.secs.toFixed(2)} s)`);
+    // How long the echo really is: a click through it, as the speakers get it.
+    const ring = await t.p.evaluate(async () => {
+      const c = new AudioContext(), k = c.createConvolver(), g = c.createGain(), b = c.createBuffer(2, c.sampleRate * 3, c.sampleRate); b.getChannelData(0).fill(.5); b.getChannelData(1).fill(.5); k.normalize = false; k.buffer = b;
+      const a = c.createAnalyser(); a.fftSize = 512; k.connect(a); k.connect(g); g.gain.value = 0; g.connect(c.destination); const s = c.createBufferSource(), one = c.createBuffer(1, 1, c.sampleRate); one.getChannelData(0)[0] = 1; s.buffer = one; s.connect(k); await c.resume(); s.start(); const t0 = c.currentTime, d = new Float32Array(512); let last = 0, early = 0;
+      while (c.currentTime - t0 < 1.6) { a.getFloatTimeDomainData(d); const v = Math.max(...d.map(Math.abs)); if (v > .002) last = c.currentTime - t0; if (c.currentTime - t0 > .08 && c.currentTime - t0 < .2) early = Math.max(early, v); await new Promise(r => setTimeout(r, 15)); }
+      return { last, early };
+    });
+    ok(ring.last > .5 && ring.last < 1.05 && ring.early > .25, `light: an echo of 3 seconds rings for under one (${ring.last.toFixed(2)} s), as strong as it was at first (${ring.early.toFixed(2)})`);
+    const u = await page(browser, 'light'); await u.p.evaluate(async () => { const c = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.start(); await new Promise(r => setTimeout(r, 300)); });
+    const f = (await u.p.evaluate(TAKE)).split(','); await u.close();
+    ok(f.length === 20 && f[0] === 'playback' && f[3] === '24000', `light: the report line has the new rate (${f.slice(0, 7).join()})`);
+    const once = await t.p.evaluate(src => { const c = AudioNode.prototype.connect, k = Object.getOwnPropertyDescriptor(ConvolverNode.prototype, 'buffer').set; (0, eval)(src); return c === AudioNode.prototype.connect && k === Object.getOwnPropertyDescriptor(ConvolverNode.prototype, 'buffer').set; }, fs.readFileSync(`${dir}/sound-light.js`, 'utf8'));
+    ok(once && t.errors.length === 0, `light: run twice it is there once, and no errors in the page (${t.errors.join(' | ') || 'none'})`);
     await t.close();
   }
   // The load script (PageBusy): the browser's own count of long tasks, added up; a second take starts from nothing.

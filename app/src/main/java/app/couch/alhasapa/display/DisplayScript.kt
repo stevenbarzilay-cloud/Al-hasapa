@@ -26,21 +26,27 @@ import org.json.JSONObject
  * area larger than the screen, and frosts the glass behind its labels; the box's graphics chip could not draw that, the picture froze
  * and the app closed the game. Only those two effects go (colours, sizes, motion and the game stay), and never a blur that keeps
  * something locked out of sight.
+ *
+ * And, on a TV only, for a site that paints a whole moving world on a canvas (Wonderhop): the site's own CSS on top
+ * ([DisplayProfile.tvCss]), and the lean canvas, the pace and the fewer dots of [LeanCanvas], before the page's first line.
  */
 object DisplayScript {
     fun build(profile: DisplayProfile, tv: Boolean = false): String {
         val css = buildString {
             if (!profile.dark) append(":root{color-scheme:light only}")
             if (profile.injectCss) append(profile.css)
+            if (tv) append(profile.tvCss)
         }
         val prefs = if (tv && profile.tvStorage.isNotEmpty()) {
             val pairs = JSONObject().apply { profile.tvStorage.forEach { (k, v) -> put(k, v) } }.toString()
             "  try{var P=${quote(pairs)};P=JSON.parse(P);for(var k in P){if(window.localStorage.getItem(k)===null)window.localStorage.setItem(k,P[k])}}catch(e){}\n"
         } else ""
         val lightFx = if (tv && profile.tvLight) LIGHT_FX else ""
+        val lean = (if (tv && profile.tvPixelRatio > 0) LeanCanvas.ratio(profile.tvPixelRatio) else "") +
+            (if (tv && profile.tvLean) LeanCanvas.RECTS + LeanCanvas.PACE else "")
         return """
 (function(){
-$prefs$lightFx  var CSS=${quote(css)}, LIGHT=${!profile.dark};
+$prefs$lean$lightFx  var CSS=${quote(css)}, LIGHT=${!profile.dark};
   function head(){return document.head||document.documentElement}
   function light(){
     if(!LIGHT) return;

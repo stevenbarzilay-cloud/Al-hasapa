@@ -77,6 +77,7 @@ import app.couch.alhasapa.display.DisplayMode
 import app.couch.alhasapa.display.ScaledFrame
 import app.couch.alhasapa.display.DisplayProfile
 import app.couch.alhasapa.display.DisplayProfiles
+import app.couch.alhasapa.display.LeanCanvas
 import app.couch.alhasapa.display.UiPlace
 import app.couch.alhasapa.results.CaptureGate
 import app.couch.alhasapa.results.Couple
@@ -265,6 +266,7 @@ fun PlayerScreen(
         val view = webView
         val watch = remember(view) { SoundProbe.Watch(soundHost) }
         val busy = remember(view) { PageBusy.Watch(soundHost) }
+        val lean = remember(view) { LeanCanvas.Watch(soundHost) }
         LaunchedEffect(view) {
             if (view == null) return@LaunchedEffect
             delay(SOUND_FIRST_LOOK_MS)
@@ -279,6 +281,10 @@ fun PlayerScreen(
                     view.evaluateJavascript(PageBusy.TAKE) { raw ->
                         PageBusy.parse(raw)?.let { busy.onSample(it) }?.let { app.couch.alhasapa.diag.Flight.log(it) }
                     }
+                    // And, for a world drawn the lean way, how many pictures a second came of it (see LeanCanvas).
+                    if (profile.tvLean) view.evaluateJavascript(LeanCanvas.TAKE) { raw ->
+                        LeanCanvas.parse(raw)?.let { lean.onSample(it) }?.let { app.couch.alhasapa.diag.Flight.log(it) }
+                    }
                 }
                 delay(SOUND_LOOK_MS)
             }
@@ -287,6 +293,7 @@ fun PlayerScreen(
             onDispose {
                 watch.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
                 busy.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
+                lean.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
             }
         }
     }
@@ -518,10 +525,13 @@ fun PlayerScreen(
                                         }
                                         inj.apply(profile)                          // before the first load, so the first page is already right
                                         injector = inj
-                                        // On a TV a page that makes its own sound gets a longer buffer (see SoundScript), and its sound is counted.
+                                        // On a TV a page that makes its own sound gets a longer buffer (see SoundScript), and its sound is counted;
+                                        // a site whose sound is more than the box can compute gets it made the lighter way.
                                         val sound = if (tv != null && !session.loginMode) SoundPolicy.mode(ctx, soundHost) else null
-                                        val soundAtStart = sound != null && SoundInjector.install(this, sound, withResultWatch = result != null)
+                                        val soundScript = sound?.let { SoundScript.build(it, light = profile.tvLightSound, lift = profile.tvLift) }
+                                        val soundAtStart = soundScript != null && SoundInjector.install(this, soundScript, withResultWatch = result != null)
                                         if (sound == SoundScript.Mode.LONG) app.couch.alhasapa.diag.Flight.log("player: $soundHost had gaps in its sound before: the longest buffer this time")
+                                        if (sound != null && profile.tvLightSound) app.couch.alhasapa.diag.Flight.log("player: the sound of $soundHost is made the lighter way on the TV, ${profile.tvLift} times as loud")
                                         if (result != null) CaptureInjector.install(this, session, gate) { c -> onCaptured(c) }
                                         webViewClient = PlayerWebViewClient(
                                             session = session,
@@ -572,8 +582,8 @@ fun PlayerScreen(
                                             },
                                             onPageBegan = {
                                                 inj.onPageStarted()
-                                                if (sound != null && !soundAtStart) {
-                                                    evaluateJavascript(SoundScript.build(sound), null); evaluateJavascript(PageBusy.INSTALL, null)
+                                                if (soundScript != null && !soundAtStart) {
+                                                    evaluateJavascript(soundScript, null); evaluateJavascript(PageBusy.INSTALL, null)
                                                     if (result != null) evaluateJavascript(app.couch.alhasapa.results.ResultWatch.INSTALL, null)
                                                 }
                                             },

@@ -75,6 +75,20 @@ data class DisplayProfile(
      * From the built-in table only, like [tvStorage].
      */
     val tvLight: Boolean = false,
+    /**
+     * On a TV only, and like the two above from the built-in table only: CSS for this site on top of the usual (its full-screen overlays
+     * and endless decorations away), the number of dots to a point the page is told of (0 = the screen's own), and its canvas drawn
+     * lean, at a pace the box can keep (see [LeanCanvas]). For a site that paints a whole moving world: Wonderhop (December 2026).
+     */
+    val tvCss: String = "",
+    val tvPixelRatio: Double = 0.0,
+    val tvLean: Boolean = false,
+    /**
+     * On a TV only, from the built-in table only: the sound the site's page makes itself computed the lighter way, and how many times
+     * louder it is played (1 = as the page made it). See [app.couch.alhasapa.player.SoundScript].
+     */
+    val tvLightSound: Boolean = false,
+    val tvLift: Double = 1.0,
 ) {
     /** The placement actually used: panels only make sense beside a phone-shaped game, anything else gets a top bar. */
     val place: UiPlace
@@ -110,11 +124,23 @@ data class DisplayProfile(
         panY = if (o.has("panY")) o.optDouble("panY", panY).coerceIn(0.0, 1.0) else panY,
         tvStorage = o.optJSONObject("tvStorage")?.let { t -> t.keys().asSequence().associateWith { t.optString(it) } } ?: tvStorage,
         tvLight = if (o.has("tvLight")) o.optBoolean("tvLight", tvLight) else tvLight,
+        tvCss = if (o.has("tvCss")) o.optString("tvCss") else tvCss,
+        tvPixelRatio = if (o.has("tvPixelRatio")) o.optDouble("tvPixelRatio", tvPixelRatio).coerceIn(0.0, 4.0) else tvPixelRatio,
+        tvLean = if (o.has("tvLean")) o.optBoolean("tvLean", tvLean) else tvLean,
+        tvLightSound = if (o.has("tvLightSound")) o.optBoolean("tvLightSound", tvLightSound) else tvLightSound,
+        tvLift = if (o.has("tvLift")) o.optDouble("tvLift", tvLift).coerceIn(1.0, MAX_LIFT) else tvLift,
+    )
+
+    /** This profile with everything a TV does differently for the site taken from [t]. */
+    fun withTvOf(t: DisplayProfile): DisplayProfile = copy(
+        tvStorage = t.tvStorage, tvLight = t.tvLight, tvCss = t.tvCss, tvPixelRatio = t.tvPixelRatio, tvLean = t.tvLean,
+        tvLightSound = t.tvLightSound, tvLift = t.tvLift,
     )
 
     companion object {
         const val MIN_ZOOM = 50
         const val MAX_ZOOM = 300
+        const val MAX_LIFT = 4.0
     }
 }
 
@@ -148,10 +174,9 @@ class DisplayProfiles(json: String) {
         if (user) p = p.overlay(o)
         // The TV's preferences for a site are not a matter of how one page is shown: they hold for every page of the site, whatever
         // was saved for a page of it (a saved, more specific key would otherwise hide the built-in entry that names them).
-        val tvStorage = builtIn.filter { matches(it.first, host, path) }.sortedBy { it.first.length }
-            .fold(emptyMap<String, String>()) { all, (_, entry) -> all + DisplayProfile().overlay(entry).tvStorage }
-        val tvLight = builtIn.any { matches(it.first, host, path) && it.second.optBoolean("tvLight", false) }
-        return Resolved(best, p.copy(tvStorage = tvStorage, tvLight = tvLight), user)
+        val tv = builtIn.filter { matches(it.first, host, path) }.sortedBy { it.first.length }
+            .fold(DisplayProfile()) { all, (_, entry) -> all.overlay(entry).let { it.copy(tvStorage = all.tvStorage + it.tvStorage, tvLight = all.tvLight || it.tvLight) } }
+        return Resolved(best, p.withTvOf(tv), user)
     }
 
     /** The key a new override is saved under when nothing matched: the host plus the first path segment. */
