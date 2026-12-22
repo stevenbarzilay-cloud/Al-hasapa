@@ -230,9 +230,28 @@ img{max-width:100%;height:auto;display:block}
 
 .side{display:flex;flex-direction:column;gap:14px}
 .ill-couple{width:100%;max-width:400px;margin:0 auto}
+/* The evening's couch points (2.3): the largest thing by the couch, on a cushion in the two of us's colours; under it, how they stand
+   against our other evenings. The cushion is the points' alone: the count of the games beside the bar is quieter than it was. */
+.duo{display:flex;align-items:center;justify-content:center;padding-top:6px}
+.duo .ill-couple{flex:0 1 330px;min-width:0;margin:0}
+.cpts{position:relative;z-index:1;flex:0 0 clamp(136px,37%,172px);margin-inline-end:-10px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;border-radius:16px}
+.cpts .cush{display:block;width:100%;height:auto;overflow:visible;transform:rotate(-3deg);transition:transform .12s var(--press)}
+.cpts:active .cush{transform:rotate(-3deg) scale(.96)}
+.cpts .cush text{font-family:var(--font);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.cpts .lbl{margin-top:4px;font-weight:600;font-size:.88em;line-height:1.25;color:var(--ink-2)}
+.cpts .say{font-weight:700;line-height:1.2}
+.cpts .sub{font-size:.82em;line-height:1.25;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.cpts .stamp{position:static;font-size:1em;font-weight:700;line-height:1.35;margin:2px 0 1px;border-width:2px}
+.cpts .goal{display:flex;align-items:center;gap:6px;width:88%;font-size:.8em;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.cpts .goal .bar{flex:1}
+.cpts .goal .bar i{background:var(--red)}
+.cpts .goal svg{width:17px;height:14px;flex:none}
+.cpts.fresh .crown{transform-box:fill-box;transform-origin:50% 100%;animation:crown .7s var(--press) .25s both}
+@keyframes crown{0%{transform:translateY(-34px) rotate(-22deg);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+.tv .cpts[data-couch-focus]{background:var(--tint)!important;color:var(--ink)!important;outline:3px solid var(--red)!important;outline-offset:3px}
 .count{display:flex;flex-direction:column;gap:8px}
-.count .line{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.count b{font-size:2.4em;font-weight:700;color:var(--red);line-height:1;font-variant-numeric:tabular-nums}
+.count .line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.count b{font-size:1.7em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .count .of{font-weight:600}
 .bar{height:6px;border-radius:999px;background:var(--tint);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ink);border-radius:999px;transition:width .4s ease}
@@ -334,6 +353,9 @@ img{max-width:100%;height:auto;display:block}
 .facts div{padding:10px 0;border-bottom:1px solid var(--line)}
 .facts b{display:block;font-size:1.9em;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .facts span{font-size:.85em;color:var(--ink-2)}
+.best-ev{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:600}
+.best-ev svg{width:26px;height:21px;flex:none}
+.best-ev b{color:var(--red);font-size:1.25em;font-variant-numeric:tabular-nums}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:116px}
 .week .b{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
 .week .b i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--tint);min-height:4px}
@@ -428,7 +450,6 @@ footer .joke{font-style:italic}
 .duel span{display:inline-flex;align-items:center;gap:4px}
 .duel .lead{color:var(--ink);font-weight:700}
 .group h3 em{font-style:normal;font-weight:400;margin-inline-start:8px;letter-spacing:0}
-.count .pts{margin-inline-start:auto;font-size:.88em;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .team{display:flex;align-items:baseline;gap:10px}
 .team b{font-size:clamp(48px,5vw,72px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .team span{color:var(--ink-2)}
@@ -448,7 +469,7 @@ footer .joke{font-style:italic}
 .backup{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:14px}
 .backup .btn{align-self:flex-start}
 @media (max-width:520px){.duelgrid{grid-template-columns:1fr}}
-@media (max-width:720px){.row.is-duel .extra:empty{display:none}.count .pts{margin-inline-start:0;width:100%}}
+@media (max-width:720px){.row.is-duel .extra:empty{display:none}}
 
 /* ---------- settings ---------- */
 .set{padding:clamp(18px,2.4vw,28px) 0 40px;display:grid;gap:28px;max-width:780px}
@@ -741,19 +762,46 @@ function parseResult(text,kind){
 }
 function bestScore(id,excludeKey){let b=null;for(const k in state.log){if(k===excludeKey)continue;const e=state.log[k][id];if(e&&e.r&&e.r.kind==="score"&&!e.r.fail&&!e.r.max){b=b===null?e.r.v:Math.max(b,e.r.v)}}return b}
 function bestTime(id,excludeKey){let b=null;for(const k in state.log){if(k===excludeKey)continue;const e=state.log[k][id];if(e&&e.r&&e.r.kind==="time"&&!e.r.fail){b=b===null?e.r.v:Math.min(b,e.r.v)}}return b}
-function resultPts(id,r,dayKey){
+/* `best`: the best time and score of each game's other evenings, already found (see allDayPts); without it they are looked for in the log. */
+function resultPts(id,r,dayKey,best){
   if(!r||r.v===undefined||r.v===null||r.v==="") return 0;
   if(r.fail) return 0;
   if(r.kind==="guesses"){const m=r.max||6;return Math.max(1,Math.round(10*(m+1-r.v)/m))}
   if(r.kind==="mistakes") return [10,7,4,2][Math.min(r.v,3)];
   if(r.kind==="hints") return [10,7,5,3][Math.min(r.v,3)];
-  if(r.kind==="time"){const b=bestTime(id,dayKey);return b===null||r.v<b?10:r.v<=b*1.25?7:5}
+  if(r.kind==="time"){const b=best?best("time",id,dayKey):bestTime(id,dayKey);return b===null||r.v<b?10:r.v<=b*1.25?7:5}
   if(r.kind==="words") return Math.min(10,Math.max(2,Math.round(14-r.v*2)));
-  if(r.kind==="score"){if(r.max) return Math.min(10,Math.max(1,Math.round(10*r.v/r.max))); const b=bestScore(id,dayKey); return b===null||r.v>=b?10:r.v>=b*0.8?7:5}
+  if(r.kind==="score"){if(r.max) return Math.min(10,Math.max(1,Math.round(10*r.v/r.max))); const b=best?best("score",id,dayKey):bestScore(id,dayKey); return b===null||r.v>=b?10:r.v>=b*0.8?7:5}
   return 5;
 }
-function entryPts(id,e,dayKey){if(!e||e.d) return 0; return weighed(2+resultPts(id,e.r,dayKey),levelOn(id,dayKey))}
+function entryPts(id,e,dayKey,best){if(!e||e.d) return 0; return weighed(2+resultPts(id,e.r,dayKey,best),levelOn(id,dayKey))}
 function dayPts(k){let s=0;const d=state.log[k]||{};for(const id in d) s+=entryPts(id,d[id],k);return s}
+/* What dayPts gives for each evening there is, all at once (2.3). A time, and a score with no whole, are measured against the best of the
+   game's other evenings; so each game's best is found first, and the next best after it for the evening that holds the best itself. */
+function allDayPts(){
+  const found={time:{},score:{}};
+  for(const k in state.log) for(const id in state.log[k]){
+    const r=(state.log[k][id]||{}).r; if(!r||r.fail||!(r.kind==="time"||(r.kind==="score"&&!r.max))) continue;
+    const m=found[r.kind], b=m[id], over=(x,y)=>r.kind==="time"?x<y:x>y;
+    if(!b) m[id]={v:r.v,k,next:null}; else if(over(r.v,b.v)) m[id]={v:r.v,k,next:b.v}; else if(b.next===null||over(r.v,b.next)) b.next=r.v;
+  }
+  const best=(kind,id,k)=>{const b=found[kind][id]; return !b?null:b.k===k?b.next:b.v};
+  const out={}; for(const k in state.log){let s=0; for(const id in state.log[k]) s+=entryPts(id,state.log[k][id],k,best); out[k]=s}
+  return out;
+}
+/* How an evening's points stand against the evenings before it (2.3); the same as Standing in the app.
+   none: nothing yet, ever · wait: nothing yet this evening · first: the first evening with points · chase: on the way to the record ·
+   month: more than any evening of the last 30 days (of three at least) · tie: as many as the record · record: more than ever. */
+const MONTH_DAYS=30, MONTH_EVENINGS=3;
+function standing(day){
+  const all=allDayPts(), pts=all[day]||0, d=new Date(day+"T12:00:00"); d.setDate(d.getDate()-MONTH_DAYS);
+  const from=key(d); let best=0, bestDay="", month=0, evenings=0;
+  for(const k in all){ const p=all[k]; if(k>=day||!p) continue;
+    if(p>best||(p===best&&k>bestDay)){best=p;bestDay=k}
+    if(k>=from){evenings++;month=Math.max(month,p)} }
+  const kind=!pts?(best?"wait":"none"):!best?"first":pts>best?"record":pts===best?"tie":evenings>=MONTH_EVENINGS&&pts>month?"month":"chase";
+  return {pts,best,bestDay,kind,to:best+1-pts};
+}
 function duelWinner(e,kind){
   const a=e&&e.d&&e.d.a, b=e&&e.d&&e.d.b; if(!a||!b) return null;
   const sc=x=>x.fail?Infinity:x.v;
@@ -866,6 +914,46 @@ function renderMast(){
 }
 
 /* ================= home ================= */
+/* The points' cushion (2.3): the shape, the folds and the corner prints of the cushions on the TV's shelves (see Cushion.kt), in the two of
+   us's colours. The number is drawn on it, as large as it lets it be; a crown on its corner when the evening is our best. */
+const CUSH_EDGE="M12 11C15 7 26 12 39 14Q65 4 107 7Q162 3 193 13C207 11 218 6 221 10Q222 18 217 28Q230 73 217 112Q218 123 222 133Q223 140 211 137L193 133Q154 145 114 141Q64 145 36 134L17 139Q8 141 10 132L15 115Q2 72 14 33Q12 21 12 11Z";
+const CROWN='<path d="M5 25 2.5 8 11 14.5 18 3l7 11.5L33.5 8 31 25q-13 3.5-26 0Z" fill="#E6B53A" stroke="#30232D" stroke-width="2.4" stroke-linejoin="round"/><circle cx="18" cy="18.5" r="2" fill="#30232D"/>';
+function pointsCushion(n,crowned){
+  const size=n<100?104:n<1000?84:64;
+  return `<svg class="cush" viewBox="0 0 232 150" aria-hidden="true"><clipPath id="cushEdge"><path d="${CUSH_EDGE}"/></clipPath>
+    <path d="${CUSH_EDGE}" fill="var(--red)"/>
+    <g clip-path="url(#cushEdge)"><path d="M0 0h67L30 43Z" fill="var(--pink)"/><circle cx="203" cy="28" r="16" fill="#F2EBDD"/>
+      <path d="M15 122h11v-12h11V98h11" fill="none" stroke="#30232D" stroke-width="7"/><path d="M183 152q8-30 45-40l5 14q-23 3-29 26Z" fill="var(--pink)"/>
+      <path d="M5 82Q11 111 30 127Q52 140 112 136Q158 139 195 126Q211 120 224 101L230 153H0Z" fill="#432035" opacity=".16"/><path d="M21 21Q57 5 107 9Q63 10 42 19Q33 22 26 29Z" fill="#FFF5DF" opacity=".34"/></g>
+    <g fill="none" stroke="#402B37" stroke-linecap="round" stroke-linejoin="round"><path d="${CUSH_EDGE}" stroke-width="3.6"/><path d="M14 13q7 6 12 14m190-14q-6 6-8 13M13 135q10-8 12-15m192 14q-9-8-11-15" stroke-width="2.4"/></g>
+    <text x="116" y="${75+size*.35}" text-anchor="middle" font-size="${size}" fill="#FFF9EC">${n}</text>
+    ${crowned?`<g transform="translate(170 -30) rotate(16) scale(1.75)"><g class="crown">${CROWN}</g></g>`:""}</svg>`;
+}
+/* Added to a message when what it is about broke the record ([was]: how the evening stood before it). */
+const recordSaid=was=>{const s=standing(TODAY()); return s.kind==="record"&&was!=="record"?`שיא חדש לערב: ${s.pts}!`:""};
+const toRecord=n=>n===1?"עוד נקודה לשיא חדש":`עוד ${n} לשיא חדש`;
+/* The words under the cushion: the line itself, a smaller one after it, and whether the line is a stamp (something happened this evening). */
+const POINTS_SAY={
+  none:()=>["מחכות למשחק הראשון",""],
+  wait:s=>[`השיא שלנו: ${s.best}`,new Date(s.bestDay+"T12:00:00").toLocaleDateString("he-IL",{day:"numeric",month:"long"})],
+  first:()=>["קובעים שיא ראשון",""],
+  chase:s=>[toRecord(s.to),""],
+  month:s=>["שיא החודש!",toRecord(s.to),true],
+  tie:()=>["תיקו עם השיא!","עוד נקודה ושוברים",true],
+  record:s=>["שיא חדש!",`הקודם: ${s.best}`,true]
+};
+/* The crown comes down when the record is broken here and now, and is simply there whenever the page is drawn again. */
+let pointsKind="";
+function pointsHTML(day){
+  const s=standing(day), [say,sub,stamp]=POINTS_SAY[s.kind](s), chase=s.kind==="chase", fresh=s.kind==="record"&&pointsKind&&pointsKind!=="record";
+  pointsKind=s.kind;
+  return `<button class="cpts${fresh?" fresh":""}" type="button" data-goto="stats" aria-label="${esc([`${s.pts} נקודות ספה הערב`,say.replace("!",""),chase?`השיא: ${s.best}`:sub].filter(Boolean).join(". "))}">
+      ${pointsCushion(s.pts,s.kind==="record")}
+      <span class="lbl">נקודות ספה הערב</span>
+      <span class="${stamp?"stamp":"say"}">${esc(say)}</span>
+      ${sub?`<span class="sub">${esc(sub)}</span>`:""}
+      ${chase?`<span class="goal"><span class="bar"><i style="width:${s.pts/(s.best+1)*100}%"></i></span><svg viewBox="0 0 36 29" aria-hidden="true">${CROWN}</svg>${s.best}</span>`:""}</button>`;
+}
 function crackHTML(g,w){
   return `<span class="win" role="group" aria-label="מי פיצח את ${esc(g.n)}"><span class="q">מי פיצח?</span>
       <button data-act="win" data-w="a" aria-pressed="${w==="a"}" aria-label="${esc(state.names.a)}" title="${esc(state.names.a)}">${PIECE.s}</button>
@@ -899,7 +987,7 @@ function rowHTML(g){
   </li>`;
 }
 function renderHome(){
-  const lib=GAMES.filter(g=>here(g)&&inLib(g)), t=TODAY(), done=lib.filter(g=>playedOn(g.id,t)).length, f=featured(), streak=togetherStreak(), pts=dayPts(t);
+  const lib=GAMES.filter(g=>here(g)&&inLib(g)), t=TODAY(), done=lib.filter(g=>playedOn(g.id,t)).length, f=featured(), streak=togetherStreak();
   const feat=f?`<article class="feat" data-id="${f.id}">
       <span class="stamp">המלצת הערב</span>
       <span class="sym">${sym(f.k)}</span>
@@ -912,9 +1000,9 @@ function renderHome(){
       </div></article>`
     :`<article class="feat"><span class="sym">${sym("ידע")}</span><span class="kicker">הערב</span><h2>סגרנו הכול.</h2><p>החתולים כבר ישנים. נשאר כוח? יש דברים מתחת לכריות.</p>
       <div class="acts"><button class="btn primary main" data-goto="disc">מתחת לכריות</button></div></article>`;
-  const side=`<div class="side">${IMG.couple}
+  const side=`<div class="side"><div class="duo">${pointsHTML(t)}${IMG.couple}</div>
       <div class="count">
-        <div class="line"><b>${done}</b><span class="of">מתוך ${lib.length} שיחקנו הערב</span><span class="pts">${pts} נקודות ספה</span></div>
+        <div class="line"><b>${done}</b><span class="of">מתוך ${lib.length} שיחקנו הערב</span></div>
         <div class="bar" aria-hidden="true"><i style="width:${lib.length?done/lib.length*100:0}%"></i></div>
         <div class="streak">${PIECE.s}${PIECE.r}<span>${streak?(dayCount(t)?"ערב "+ordinal(streak)+" ברצף":"אתמול שיחקנו. ממשיכים?"):"הספה מחכה"}</span></div>
         <a class="to-lib" href="#lib">לכל הספרייה ↓</a>
@@ -1028,6 +1116,7 @@ function renderStats(){
   for(let i=0;i<ks.length;i++){run=i&&new Date(ks[i])-new Date(ks[i-1])===864e5?run+1:1;best_=Math.max(best_,run)}
   let max=1,bars=[]; for(let i=6;i>=0;i--){const d=daysAgo(i),p=dayPts(key(d));max=Math.max(max,p);bars.push({d,p,i})}
   const weekPts=bars.reduce((s,b)=>s+b.p,0);
+  const evenings=allDayPts(), top=Object.keys(evenings).filter(k=>evenings[k]).sort().reduce((a,k)=>!a||evenings[k]>=evenings[a]?k:a,"");
   const shade=c=>!c?"":c<3?"var(--pink)":c<6?"var(--red)":"#30232D";
   let heat=""; for(let i=104;i>=0;i--){const c=dayCount(key(daysAgo(i)));heat+=`<i title="${key(daysAgo(i))}: ${c}"${c?` style="background:${shade(c)};border-color:transparent"`:""}></i>`}
   const coSum=Object.values(co).reduce((x,y)=>x+y,0), csum=Math.max(1,ca+cb+ct+coSum), dsum=Math.max(1,da+db_+dt);
@@ -1049,7 +1138,8 @@ function renderStats(){
       <div class="team"><b>${teamPts}</b><span>נקודות מאז שהתחלנו</span></div>
       <p class="help" style="margin:4px 0 12px">2 על כל משחק, ועד 10 נוספות לפי התוצאה שהדבקתם. שיא זמן חדש שווה 10.</p>
       <div class="week">${bars.map(b=>`<div class="b ${b.p?"has":""} ${b.i===0?"today":""}"><em>${b.p||""}</em><i style="height:${Math.max(4,b.p/max*80)}px"></i><small>${b.d.toLocaleDateString("he-IL",{weekday:"short"})}</small></div>`).join("")}</div>
-      <p class="help" style="margin:8px 0 0">${weekPts} נקודות השבוע</p></div>
+      <p class="help" style="margin:8px 0 0">${weekPts} נקודות השבוע</p>
+      ${top?`<p class="best-ev"><svg viewBox="0 0 36 29" aria-hidden="true">${CROWN}</svg><span>הערב הכי טוב שלנו: <b>${evenings[top]}</b> נקודות, ${new Date(top+"T12:00:00").toLocaleDateString("he-IL",{day:"numeric",month:"long"})}</span></p>`:""}</div>
     <div class="panel"><h3>מי פיצח</h3>
       <div class="crack"><div>${PIECE.s}<b>${ca}</b><span>${esc(state.names.a)}</span></div><div>${bothHTML()}<b>${ct}</b><span>ביחד</span></div><div>${PIECE.r}<b>${cb}</b><span>${esc(state.names.b)}</span></div>${coHTML}</div>
       <div class="sbar" aria-hidden="true"><i style="width:${ca/csum*100}%;background:var(--red)"></i><i style="width:${ct/csum*100}%;background:var(--ink-2)"></i><i style="width:${cb/csum*100}%;background:var(--pink)"></i></div>
@@ -1249,9 +1339,9 @@ function openResult(id){
   const upd=()=>{const p=current(); if(!p){pv.textContent=ta.value.trim()?"לא זיהיתי תוצאה. אפשר להקליד ידנית.":"";return} const rr={...p,kind}; pv.innerHTML=`זוהה: <b>${esc(fmtVal(kind,rr))}</b> · ${weighed(2+resultPts(id,rr,t),levelOn(id,t))} נקודות ספה`};
   [ta,man,fail].forEach(x=>x.addEventListener("input",upd)); upd();
   document.getElementById("saveR").onclick=()=>{
-    const p=current(); state.log[t]=state.log[t]||{}; const cur=state.log[t][id]||{w:""};
+    const p=current(), stood=standing(t).kind; state.log[t]=state.log[t]||{}; const cur=state.log[t][id]||{w:""};
     if(p){cur.r={v:p.v,max:p.max,fail:!!p.fail,kind,raw:byHand()?"":ta.value.trim().slice(0,400)}} cur.t=Date.now(); state.log[t][id]=cur;
-    save();closeSheet();render();toast(p?"נשמר. "+weighed(2+resultPts(id,cur.r,t),levelOn(id,t))+" נקודות ספה.":"סומן בלי תוצאה.");
+    save();closeSheet();render();toast([p?"נשמר. "+weighed(2+resultPts(id,cur.r,t),levelOn(id,t))+" נקודות ספה.":"סומן בלי תוצאה.",recordSaid(stood)].filter(Boolean).join(" "));
   };
   const c=document.getElementById("clearR"); if(c) c.onclick=()=>{delete state.log[t][id].r;save();closeSheet();render();toast("התוצאה נמחקה.")};
 }
@@ -1377,10 +1467,10 @@ document.querySelector("main").addEventListener("click",e=>{
   if(act==="gamecfg"){openGameCfg(id);return}
   if(act==="duel"){openDuel(id);return}
   if(act==="mark"){
-    state.log[t]=state.log[t]||{};
+    const stood=standing(t).kind; state.log[t]=state.log[t]||{};
     const was=!!state.log[t][id];
     if(was){delete state.log[t][id]; if(!Object.keys(state.log[t]).length) delete state.log[t];}
-    else {state.log[t][id]={w:"",t:Date.now()}; toast(pickLine(["סומן. רוצים להדביק תוצאה?","יש. +2 נקודות ספה.","נרשם על הספה."]));}
+    else {state.log[t][id]={w:"",t:Date.now()}; toast(recordSaid(stood)||pickLine(["סומן. רוצים להדביק תוצאה?","יש. +2 נקודות ספה.","נרשם על הספה."]));}
     save(); render();
     if(!was){const b=document.querySelector(`.row[data-id="${id}"] .tick`); if(b) b.classList.add("pop");}
   } else if(act==="win"){

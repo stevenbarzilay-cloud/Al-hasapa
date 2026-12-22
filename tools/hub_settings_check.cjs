@@ -191,7 +191,7 @@ server.listen(0, '127.0.0.1', async () => {
     await p3.goto(`http://127.0.0.1:${port}/hub/index.html`); await p3.waitForTimeout(700);
     await p3.click('.row[data-id="wordle"] [data-act="mark"]'); await p3.waitForTimeout(300);
     const merged = await p3.evaluate(() => ({ rows: ['wordle', 'bandle'].map(id => document.querySelector(`.row[data-id="${id}"]`).classList.contains('done')),
-      rev: stateRev, toast: document.getElementById('toast').textContent, pts: document.querySelector('.count .pts').textContent, saves: window.__saves }));
+      rev: stateRev, toast: document.getElementById('toast').textContent, pts: document.querySelector('.cpts .cush text').textContent, saves: window.__saves }));
     ok(merged.rows[0] && merged.rows[1], `the page's own tick and the TV's result are both there (${JSON.stringify(merged.rows)})`);
     ok(merged.rev === 5 && !merged.toast.includes('התעדכנו'), `read again quietly, at the app's revision (${merged.rev}, "${merged.toast}")`);
     ok(/1[0-9]/.test(merged.pts), `the evening's points count both (${merged.pts})`);

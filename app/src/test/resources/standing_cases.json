@@ -1,0 +1,763 @@
+{
+ "_comment": "How an evening's couch points stand against the evenings before it (2.3): the same cases for the app (StandingTest) and the hub (tools/hub_points_check.cjs). Worked out by hand, not recorded from either.",
+ "cases": [
+  {
+   "name": "nothing yet, ever",
+   "day": "2026-12-22",
+   "log": {},
+   "want": {
+    "points": 0,
+    "best": 0,
+    "bestDay": null,
+    "kind": "none"
+   }
+  },
+  {
+   "name": "nothing yet this evening",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-21": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 3,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 0,
+    "best": 18,
+    "bestDay": "2026-12-19",
+    "kind": "wait"
+   }
+  },
+  {
+   "name": "the first evening with points",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-22": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 7,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 9,
+    "best": 0,
+    "bestDay": null,
+    "kind": "first"
+   }
+  },
+  {
+   "name": "an evening of head to head games only is no evening with points",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-20": {
+     "queens": {
+      "w": "",
+      "t": 1,
+      "d": {
+       "a": {
+        "v": 80,
+        "fail": false
+       },
+       "b": {
+        "v": 90,
+        "fail": false
+       }
+      }
+     }
+    },
+    "2026-12-22": {
+     "wordle": {
+      "w": "",
+      "t": 1
+     },
+     "queens": {
+      "w": "",
+      "t": 1,
+      "d": {
+       "a": {
+        "v": 80,
+        "fail": false
+       },
+       "b": {
+        "v": 90,
+        "fail": false
+       }
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 2,
+    "best": 0,
+    "bestDay": null,
+    "kind": "first"
+   }
+  },
+  {
+   "name": "on the way to the record",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 5,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 7,
+    "best": 18,
+    "bestDay": "2026-12-19",
+    "kind": "chase",
+    "to": 12
+   }
+  },
+  {
+   "name": "as many as the record; of two such evenings the later one is said",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-01": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 12,
+    "best": 12,
+    "bestDay": "2026-12-19",
+    "kind": "tie",
+    "to": 1
+   }
+  },
+  {
+   "name": "more than ever",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "bandle": {
+      "w": "",
+      "t": 1
+     }
+    }
+   },
+   "want": {
+    "points": 14,
+    "best": 12,
+    "bestDay": "2026-12-19",
+    "kind": "record"
+   }
+  },
+  {
+   "name": "more than any evening of the last 30 days, of three at least",
+   "day": "2026-12-22",
+   "log": {
+    "2026-11-21": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "bandle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-11-22": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-10": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 5,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 6,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 7,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 9,
+    "best": 36,
+    "bestDay": "2026-11-21",
+    "kind": "month",
+    "to": 28
+   }
+  },
+  {
+   "name": "as many as the month's best is not more",
+   "day": "2026-12-22",
+   "log": {
+    "2026-11-01": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-02": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-10": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 5,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 6,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 6,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 8,
+    "best": 24,
+    "bestDay": "2026-11-01",
+    "kind": "chase",
+    "to": 17
+   }
+  },
+  {
+   "name": "two evenings are no month",
+   "day": "2026-12-22",
+   "log": {
+    "2026-11-01": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-10": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 5,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 6,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 9,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 11,
+    "best": 24,
+    "bestDay": "2026-11-01",
+    "kind": "chase",
+    "to": 14
+   }
+  },
+  {
+   "name": "an evening after this one (a wrong clock) does not count",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 3,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2027-01-05": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "strands": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 6,
+    "best": 5,
+    "bestDay": "2026-12-19",
+    "kind": "record"
+   }
+  },
+  {
+   "name": "a game's difficulty counts from the evening it was set on",
+   "day": "2026-12-22",
+   "levels": {
+    "wordle": [
+     [
+      "2026-12-20",
+      3
+     ]
+    ]
+   },
+   "log": {
+    "2026-12-19": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 10,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-20": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 5,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "wordle": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 6,
+       "max": 10,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 16,
+    "best": 14,
+    "bestDay": "2026-12-20",
+    "kind": "record"
+   }
+  },
+  {
+   "name": "times are measured against the best of the other evenings",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-18": {
+     "mini": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 100,
+       "fail": false,
+       "kind": "time"
+      }
+     },
+     "wordle": {
+      "w": "",
+      "t": 1
+     }
+    },
+    "2026-12-19": {
+     "mini": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 120,
+       "fail": false,
+       "kind": "time"
+      }
+     }
+    },
+    "2026-12-20": {
+     "mini": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 200,
+       "fail": false,
+       "kind": "time"
+      }
+     }
+    },
+    "2026-12-21": {
+     "mini": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 50,
+       "fail": true,
+       "kind": "time"
+      }
+     }
+    },
+    "2026-12-22": {
+     "mini": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 90,
+       "fail": false,
+       "kind": "time"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 12,
+    "best": 11,
+    "bestDay": "2026-12-18",
+    "kind": "record"
+   }
+  },
+  {
+   "name": "scores with no whole are measured against the best of the other evenings",
+   "day": "2026-12-22",
+   "log": {
+    "2026-12-18": {
+     "noillirk": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4350,
+       "fail": false,
+       "kind": "score"
+      }
+     },
+     "wordle": {
+      "w": "",
+      "t": 1
+     }
+    },
+    "2026-12-19": {
+     "noillirk": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 3500,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-20": {
+     "noillirk": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 1000,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    },
+    "2026-12-22": {
+     "noillirk": {
+      "w": "",
+      "t": 1,
+      "r": {
+       "v": 4000,
+       "fail": false,
+       "kind": "score"
+      }
+     }
+    }
+   },
+   "want": {
+    "points": 9,
+    "best": 14,
+    "bestDay": "2026-12-18",
+    "kind": "chase",
+    "to": 6
+   }
+  }
+ ]
+}
