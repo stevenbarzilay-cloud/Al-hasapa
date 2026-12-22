@@ -248,7 +248,6 @@ img{max-width:100%;height:auto;display:block}
 .cpts .goal svg{width:17px;height:14px;flex:none}
 .cpts.fresh .crown{transform-box:fill-box;transform-origin:50% 100%;animation:crown .7s var(--press) .25s both}
 @keyframes crown{0%{transform:translateY(-34px) rotate(-22deg);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
-.tv .cpts[data-couch-focus]{background:var(--tint)!important;color:var(--ink)!important;outline:3px solid var(--red)!important;outline-offset:3px}
 .count{display:flex;flex-direction:column;gap:8px}
 .count .line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .count b{font-size:1.7em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
@@ -947,12 +946,15 @@ let pointsKind="";
 function pointsHTML(day){
   const s=standing(day), [say,sub,stamp]=POINTS_SAY[s.kind](s), chase=s.kind==="chase", fresh=s.kind==="record"&&pointsKind&&pointsKind!=="record";
   pointsKind=s.kind;
-  return `<button class="cpts${fresh?" fresh":""}" type="button" data-goto="stats" aria-label="${esc([`${s.pts} נקודות ספה הערב`,say.replace("!",""),chase?`השיא: ${s.best}`:sub].filter(Boolean).join(". "))}">
+  // On a TV they are there to be seen, and are no stop of the remote's: they stood in its way from the names down to the tabs (one of
+  // which is the page a press on them opens).
+  const onTV=document.documentElement.classList.contains("tv"), el=onTV?"div":"button";
+  return `<${el} class="cpts${fresh?" fresh":""}" ${onTV?'role="img"':'type="button" data-goto="stats"'} aria-label="${esc([`${s.pts} נקודות ספה הערב`,say.replace("!",""),chase?`השיא: ${s.best}`:sub].filter(Boolean).join(". "))}">
       ${pointsCushion(s.pts,s.kind==="record")}
       <span class="lbl">נקודות ספה הערב</span>
       <span class="${stamp?"stamp":"say"}">${esc(say)}</span>
       ${sub?`<span class="sub">${esc(sub)}</span>`:""}
-      ${chase?`<span class="goal"><span class="bar"><i style="width:${s.pts/(s.best+1)*100}%"></i></span><svg viewBox="0 0 36 29" aria-hidden="true">${CROWN}</svg>${s.best}</span>`:""}</button>`;
+      ${chase?`<span class="goal"><span class="bar"><i style="width:${s.pts/(s.best+1)*100}%"></i></span><svg viewBox="0 0 36 29" aria-hidden="true">${CROWN}</svg>${s.best}</span>`:""}</${el}>`;
 }
 function crackHTML(g,w){
   return `<span class="win" role="group" aria-label="מי פיצח את ${esc(g.n)}"><span class="q">מי פיצח?</span>

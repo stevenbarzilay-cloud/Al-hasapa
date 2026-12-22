@@ -1,7 +1,7 @@
 // Real-Chromium check of the hub's page on the TV ("הגדרות ועוד") walked with the remote, through the TV's own navigation script (1.12):
 // the tabs are reached from the header and from the list; Left and Right walk along them; down the list and all the way back up, the
 // list glides back to its top (the picture shows again) before the focus leaves it for the tabs; and the phone's own buttons (who holds
-// it, the notes) are not on the TV. Needs `playwright`.
+// it, the notes) are not on the TV; the evening's points (2.3) are seen there and are no stop of the remote's. Needs `playwright`.
 // 1) ./gradlew :app:testPhoneDebugUnitTest --tests "app.couch.alhasapa.tv.*"   (writes app/build/display-scripts/tvnav.js)
 // 2) node tools/hub_tvnav_check.cjs app/build/display-scripts
 const { chromium } = require('playwright');
@@ -32,7 +32,8 @@ server.listen(0, '127.0.0.1', async () => {
   await page.evaluate(NAV);
   const at = () => page.evaluate(() => { const e = document.querySelector('[data-couch-focus]'), sc = document.getElementById('scroller');
     return { cls: e ? e.className : '', tab: !!(e && e.classList.contains('tab')), inList: !!(e && sc.contains(e)), scroll: Math.round(sc.scrollTop) }; });
-  const press = async d => { const r = JSON.parse(await page.evaluate(d => window.__tvnav.move(d), d)); await page.waitForTimeout(420); return r.k; };
+  const stops = [];
+  const press = async d => { const r = JSON.parse(await page.evaluate(d => window.__tvnav.move(d), d)); await page.waitForTimeout(420); stops.push((await at()).cls); return r.k; };
 
   ok(await page.evaluate(() => ['me', 'noteBtn'].every(id => getComputedStyle(document.getElementById(id)).display === 'none')), "the phone's own buttons are not on the TV");
   await page.evaluate(() => window.__tvnav.enter('down'));
@@ -48,6 +49,11 @@ server.listen(0, '127.0.0.1', async () => {
   do { await press('up'); s = await at(); steps++; if (s.inList && s.scroll === 0) reachedTop = true; } while (!s.tab && steps < 20);
   ok(reachedTop, 'all the way up, the list is back at its top (the picture shows) before the focus leaves it');
   ok(s.tab && s.scroll === 0, `then the tabs, with the list at its top (${JSON.stringify(s)})`);
+  // The evening's points (2.3): a button on the phone. On the TV they stood between the names and the tabs, and took the remote's "down".
+  const pts = await page.evaluate(() => { const e = document.querySelector('.cpts'), r = e.getBoundingClientRect();
+    return { words: e.innerText.replace(/\s+/g, ' ').trim(), said: e.getAttribute('aria-label'), whole: r.width > 100 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
+  ok(pts.whole && pts.words.includes('נקודות ספה הערב') && !!pts.said, `the evening's points are seen there, whole (${pts.words})`);
+  ok(!stops.some(c => /\bcpts\b/.test(c)), `and the remote never stops on them (${stops.length} steps)`);
   ok(errs.length === 0, 'no JavaScript errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   // 1.12: the TV's page draws its pictures in the pieces' colours too, once, onto a canvas (no blend layers on the box's screen).
   {
