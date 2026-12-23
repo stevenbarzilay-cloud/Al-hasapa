@@ -8,7 +8,7 @@ Single user, sideloaded, no Play Store. The product brief is in `docs/HANDOFF-PR
 prototype that is the source of truth for look, copy, catalog and scoring is in `couch-artifact/`
 (left untouched). The app's own copy of the hub is in `app/src/main/assets/hub/`.
 
-**Version 2.3.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
+**Version 2.3.1.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
 merge), the isolated game player with persistent logins (NYT, Haaretz, and a separate LinkedIn login for each of us), the
 accounts screen, "who plays?" for head-to-head games, per-site TV display profiles, result capture (the game's own
 Share / Copy, a native result sheet, an Android share target), a once-per-evening Do Not Disturb nudge while casting,
@@ -100,6 +100,30 @@ device in the build environment); see "Check on the phone" below for exactly wha
     `tools/sound_check.cjs` checks the lighter sound.
   - *Not known from here:* how fast the box really is. If it still stutters, the report's line says how many pictures a second it
     draws and what each one costs. If there is no sound: the site's own speaker button, top right, remembers being switched off.
+
+**2.3.1 (Wonderhop again: "there is sound now, but it stutters badly; the animation starts well, and after five minutes it is back at the
+old lag").**
+
+- **The picture.** A journey's first places are light and the heavy ones come later, which is what "after five minutes" most likely was:
+  on the way to the past and the future the site's scan lines go by another name than the one 2.3.0 put away, and with the shine over a
+  verdict, a question that never stands still and a clock, the box put the whole screen together in four passes, and about twice for every
+  picture drawn. Now those are away too, what hops or glitters does so once or not at all, and the browser is asked for a frame only when
+  a picture is due (`LeanCanvas.PACE`): one pass, once a picture. With every thread ten times slower than here, 2.3.0 against 2.3.1: 13
+  and 18 pictures a second in the age of steam, its heaviest place; 17 and 29 in the future.
+- **The sound comes from memory** (`SoundBank`). Every note there is built live out of up to a dozen parts, forty notes at once, planned 0.3
+  seconds ahead by the same thread that draws the picture. But the same notes come back all the time: each is computed once, on the side and
+  by the browser itself, and from then on played as one ready piece; and the music is planned a second and a half ahead. The rest is
+  computed in large steps, with the longest buffer from the start (`SoundScript`, `light`). All in all a quarter of the work: with the
+  sound's own thread fifteen times slower 2.3.0 lost 5.7 of 33 seconds in 268 gaps, and this none, nor at twenty-five times. As loud as
+  before, within a tenth of a decibel. Should the box still count four gaps within ten seconds, the echo goes too, by itself.
+- **The report says it minute by minute** (`ByTheMinute`): pictures a second and what each cost, gaps in the sound, and how the box itself
+  was doing: whether it slowed its processor down (warm boxes do), switched parts of it off, or ran out of memory. After the first minute
+  and then every five.
+- `tools/bank_check.cjs` plays a tune with every kind of part twice, with the memory and without, and compares it value by value; and what
+  the page may do to a sound: stop it, silence it, ask for one at once, in the middle of a long turn, or with the computing gone wrong.
+- *Not known from here:* what the box does when it is warm. If it still slows down after some minutes, the report's "by the minute" line
+  tells whether the game got heavier or the box slower. In the deepest sea the site itself prepares each new piece of the way as it
+  comes, which can hold the picture for a moment, the first time.
 
 Results (`results/`):
 
@@ -992,7 +1016,7 @@ marks them "קישור זמני"; replace them under "הקישורים שלנו"
 | `app/src/main/res/font/` | IBM Plex Sans Hebrew for native screens (the hub has its own copy in `assets/hub/fonts/`) |
 | `app/src/main/assets/games.json` | The game catalogue (sites and games). Normally you only change a game's `u` (its link), or edit it in the app ("הקישורים שלנו") |
 | `app/src/main/assets/display_profiles.json` | How each site is shown on the TV (mode, zoom, banner CSS) |
-| `tools/` | `make_illustration_masks.py` (illustration masks), `extract_catalog.mjs` (the catalogue as it first came from the prototype), `gen_scoring_vectors.mjs` (golden vectors recorded from the prototype's own scoring), `display_check.cjs`, `light_check.cjs`, `lean_check.cjs`, `sound_check.cjs`, `capture_check.cjs`, `result_check.cjs`, `enter_check.cjs`, `tvnav_check.cjs`, `hub_settings_check.cjs`, `hub_games_check.cjs`, `hub_modes_check.cjs`, `hub_solo_check.cjs` and `hub_points_check.cjs` (the injected scripts and the hub's pages, run in real Chromium) |
+| `tools/` | `make_illustration_masks.py` (illustration masks), `extract_catalog.mjs` (the catalogue as it first came from the prototype), `gen_scoring_vectors.mjs` (golden vectors recorded from the prototype's own scoring), `display_check.cjs`, `light_check.cjs`, `lean_check.cjs`, `sound_check.cjs`, `bank_check.cjs`, `capture_check.cjs`, `result_check.cjs`, `enter_check.cjs`, `tvnav_check.cjs`, `hub_settings_check.cjs`, `hub_games_check.cjs`, `hub_modes_check.cjs`, `hub_solo_check.cjs` and `hub_points_check.cjs` (the injected scripts and the hub's pages, run in real Chromium) |
 | `THIRD_PARTY/` | Font license (SIL OFL 1.1) |
 | `couch-artifact/` | The original prototype and the Haaretz layout bug screenshots, kept verbatim |
 

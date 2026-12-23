@@ -78,7 +78,8 @@ const apart = (x, y) => { let most = 0; for (let k = 0; k < x.length; k += 4) { 
   most = Math.max(most, Math.abs(p - q)); for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(Math.round(x[k + c] * p / 255) - Math.round(y[k + c] * q / 255))); } return most; };
 
 const PAGE = `<!doctype html><meta charset=utf-8><style>@keyframes t{to{transform:translateX(9px)}}.hop{animation:t 1s infinite}.chrono.urgent{animation:t 1s infinite}</style>
-<div class=monde__crt id=crt>x</div><div class=hop id=hop>x</div><div class="chrono urgent" id=urgent>x</div><button id=b>press</button>`;
+<div class=monde__crt id=crt>x</div><div class=frise__crt id=crt2>x</div><i class=verdict-reflet id=shine>x</i><div class=hop id=hop>x</div><div class="chrono urgent" id=urgent>x<span id=bar style="transition:transform .1s linear">x</span></div>
+<div class=verdict-tete id=head style="animation:gild 1s infinite">x</div><button id=b>press</button>`;
 async function open(browser, ours, extra) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
   if (extra) await ctx.addInitScript(extra);
@@ -123,8 +124,9 @@ async function open(browser, ours, extra) {
   ok(m.skipped === 1, 'an empty layer is not painted at all');
   ok(m.dpr === 0.75, `the page is told of fewer dots (${m.dpr})`);
   ok(/leger/.test(m.level || ''), `the site's own lighter setting is asked for (${m.level})`);
-  const st = await t.p.evaluate(() => { const cs = id => getComputedStyle(document.getElementById(id)); return { crt: cs('crt').display, hop: cs('hop').animationIterationCount, urgent: cs('urgent').animationIterationCount }; });
-  ok(st.crt === 'none' && st.hop === '1' && st.urgent === 'infinite', `scan lines gone, a hopping logo hops once, the clock that runs out keeps beating (${JSON.stringify(st)})`);
+  const st = await t.p.evaluate(() => { const cs = id => getComputedStyle(document.getElementById(id)); return { crt: cs('crt').display, crt2: cs('crt2').display, shine: cs('shine').display, hop: cs('hop').animationIterationCount, urgent: cs('urgent').animationIterationCount, bar: cs('bar').transitionProperty, head: cs('head').animationName }; });
+  ok(st.crt === 'none' && st.crt2 === 'none' && st.shine === 'none', `scan lines gone in every journey, and the shine over the verdict (${st.crt}, ${st.crt2}, ${st.shine})`);
+  ok(st.hop === '1' && st.urgent === 'infinite' && st.bar === 'none' && st.head === 'none', `a hopping logo hops once, the clock that runs out keeps beating, its bar goes by steps, the gold stands still (${[st.hop, st.urgent, st.bar, st.head].join()})`);
   // A choice the people made in the game itself stays.
   const kept = await open(browser, true, () => { try { localStorage.setItem('wh-niveau-graphique', '{"n":"fort","a":20}'); } catch (e) {} });
   ok(/fort/.test(await kept.p.evaluate(() => localStorage.getItem('wh-niveau-graphique'))), 'a level already chosen on this TV stays'); await kept.close();
@@ -138,6 +140,10 @@ async function open(browser, ours, extra) {
   await t.p.evaluate(TAKE); const light = await pace(2, 2), sample = (await t.p.evaluate(TAKE)).split(',').map(Number);
   ok(light.rate > 24 && light.rate <= 31.5, `a light scene: about thirty pictures a second and no more (${light.rate.toFixed(1)})`);
   ok(sample.length === 3 && sample[0] > 1900 && Math.abs(sample[1] / (sample[0] / 1000) - light.rate) < 4 && sample[2] >= sample[1] * 2, `the report's numbers: time, pictures, their cost (${sample.join()})`);
+  // The browser is asked for a frame only when a picture is due: every other one would put the whole screen together for nothing.
+  const counted = await open(browser, true, () => { const r = window.requestAnimationFrame; window.__asked = 0; window.requestAnimationFrame = function (cb) { window.__asked++; return r.call(window, cb); }; });
+  const f = await counted.p.evaluate(() => new Promise(done => { let n = 0; const a = window.__asked, frame = () => { n++; if (n < 50) requestAnimationFrame(frame); else done({ n, asked: window.__asked - a }); }; requestAnimationFrame(frame); }));
+  ok(f.asked <= f.n * 1.1, `a frame of the browser for every picture, and none besides (${f.asked} for ${f.n})`); await counted.close();
   const heavy = await pace(60, 3);
   ok(heavy.rate > 8 && heavy.rate < 13.6, `pictures of 60 ms each: a rest after every one (${heavy.rate.toFixed(1)} a second; left alone 15)`);
   ok(heavy.wait < 45, `and what cannot wait gets in between (a call waits ${heavy.wait.toFixed(0)} ms)`);

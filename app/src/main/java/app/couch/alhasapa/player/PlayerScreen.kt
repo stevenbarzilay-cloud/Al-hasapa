@@ -267,13 +267,20 @@ fun PlayerScreen(
         val watch = remember(view) { SoundProbe.Watch(soundHost) }
         val busy = remember(view) { PageBusy.Watch(soundHost) }
         val lean = remember(view) { LeanCanvas.Watch(soundHost) }
+        // A site made lighter for the box, minute by minute (see ByTheMinute), and what came of its sounds from memory (SoundBank).
+        val minutes = remember(view) { if (profile.tvLean || profile.tvLightSound) ByTheMinute(soundHost, android.os.SystemClock.uptimeMillis()) else null }
+        val bank = remember(view) { arrayOfNulls<SoundBank.Reading>(1) }
         LaunchedEffect(view) {
             if (view == null) return@LaunchedEffect
             delay(SOUND_FIRST_LOOK_MS)
             while (true) {
+                minutes?.onBox(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ByTheMinute.box(context) }, android.os.SystemClock.uptimeMillis())
                 runCatching {
                     view.evaluateJavascript(SoundScript.TAKE) { raw ->
-                        val step = SoundProbe.parse(raw)?.let { watch.onReading(it, android.os.SystemClock.uptimeMillis()) } ?: return@evaluateJavascript
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val reading = SoundProbe.parse(raw) ?: return@evaluateJavascript
+                        minutes?.onSound(reading, now)
+                        val step = watch.onReading(reading, now)
                         step.lines.forEach { app.couch.alhasapa.diag.Flight.log(it) }
                         if (step.useLong) SoundPolicy.useLong(context, soundHost)
                     }
@@ -283,9 +290,13 @@ fun PlayerScreen(
                     }
                     // And, for a world drawn the lean way, how many pictures a second came of it (see LeanCanvas).
                     if (profile.tvLean) view.evaluateJavascript(LeanCanvas.TAKE) { raw ->
-                        LeanCanvas.parse(raw)?.let { lean.onSample(it) }?.let { app.couch.alhasapa.diag.Flight.log(it) }
+                        val sample = LeanCanvas.parse(raw) ?: return@evaluateJavascript
+                        minutes?.onPictures(sample, android.os.SystemClock.uptimeMillis())
+                        lean.onSample(sample)?.let { app.couch.alhasapa.diag.Flight.log(it) }
                     }
+                    if (profile.tvLightSound) view.evaluateJavascript(SoundBank.TAKE) { raw -> SoundBank.parse(raw)?.let { bank[0] = it } }
                 }
+                minutes?.due(android.os.SystemClock.uptimeMillis())?.let { app.couch.alhasapa.diag.Flight.log(it) }
                 delay(SOUND_LOOK_MS)
             }
         }
@@ -294,6 +305,8 @@ fun PlayerScreen(
                 watch.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
                 busy.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
                 lean.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
+                minutes?.closing()?.let { app.couch.alhasapa.diag.Flight.log(it) }
+                bank[0]?.let { SoundBank.line(it, soundHost) }?.let { app.couch.alhasapa.diag.Flight.log(it) }
             }
         }
     }
@@ -526,12 +539,12 @@ fun PlayerScreen(
                                         inj.apply(profile)                          // before the first load, so the first page is already right
                                         injector = inj
                                         // On a TV a page that makes its own sound gets a longer buffer (see SoundScript), and its sound is counted;
-                                        // a site whose sound is more than the box can compute gets it made the lighter way.
-                                        val sound = if (tv != null && !session.loginMode) SoundPolicy.mode(ctx, soundHost) else null
+                                        // a site whose sound is more than the box can compute gets it made the lighter way, its notes from memory.
+                                        val sound = if (tv != null && !session.loginMode) SoundPolicy.mode(ctx, soundHost, light = profile.tvLightSound) else null
                                         val soundScript = sound?.let { SoundScript.build(it, light = profile.tvLightSound, lift = profile.tvLift) }
                                         val soundAtStart = soundScript != null && SoundInjector.install(this, soundScript, withResultWatch = result != null)
-                                        if (sound == SoundScript.Mode.LONG) app.couch.alhasapa.diag.Flight.log("player: $soundHost had gaps in its sound before: the longest buffer this time")
-                                        if (sound != null && profile.tvLightSound) app.couch.alhasapa.diag.Flight.log("player: the sound of $soundHost is made the lighter way on the TV, ${profile.tvLift} times as loud")
+                                        if (sound == SoundScript.Mode.LONG && !profile.tvLightSound) app.couch.alhasapa.diag.Flight.log("player: $soundHost had gaps in its sound before: the longest buffer this time")
+                                        if (sound != null && profile.tvLightSound) app.couch.alhasapa.diag.Flight.log("player: the sound of $soundHost is made the lighter way on the TV, from memory, with the longest buffer, ${profile.tvLift} times as loud")
                                         if (result != null) CaptureInjector.install(this, session, gate) { c -> onCaptured(c) }
                                         webViewClient = PlayerWebViewClient(
                                             session = session,

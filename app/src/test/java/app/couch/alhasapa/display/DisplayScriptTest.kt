@@ -89,7 +89,7 @@ class DisplayScriptTest {
         assertTrue(hop.tvLean); assertTrue(hop.tvLight); assertTrue(hop.tvLightSound)
         assertEquals(0.75, hop.tvPixelRatio, 0.0); assertEquals(2.0, hop.tvLift, 0.0)
         val tv = DisplayScript.build(hop, tv = true)
-        for (part in listOf("__couchRects", "__couchPace", "__couchRatio", "wh-niveau-graphique", "monde__crt")) assertTrue(part, tv.contains(part))
+        for (part in listOf("__couchRects", "__couchPace", "__couchRatio", "wh-niveau-graphique", "monde__crt", "frise__crt", "verdict-reflet")) assertTrue(part, tv.contains(part))
         // In place before the page's own first line, and before anything of ours asks for a picture.
         assertTrue(tv.indexOf("__couchRatio") < tv.indexOf("__couchRects") && tv.indexOf("__couchRects") < tv.indexOf("__couchPace"))
         // The site's own level is a JSON text inside a JSON text: it comes out of the script as it went in.
@@ -100,7 +100,7 @@ class DisplayScriptTest {
         // Every page of the site and whatever was saved for one; never on a phone, never saved, never for another site.
         assertTrue(profiles.resolve("https://www.wonderhop.io/fr/", JSONObject().put("wonderhop.io/fr", hop.copy(zoom = 110).toJson())).profile.tvLean)
         val phone = DisplayScript.build(hop)
-        for (part in listOf("__couchRects", "__couchPace", "__couchRatio", "localStorage", "monde__crt", "__couchLight")) assertFalse(part, phone.contains(part))
+        for (part in listOf("__couchRects", "__couchPace", "__couchRatio", "localStorage", "monde__crt", "frise__crt", "__couchLight")) assertFalse(part, phone.contains(part))
         for (k in hop.toJson().keys()) assertFalse("$k is about the box, not about how a page is shown", k.startsWith("tv"))
         for (url in listOf("https://krillion.io/", "https://dialed.gg/sound", "https://www.nytimes.com/games/wordle/index.html", "https://notwonderhop.io/")) {
             val p = profileOf(url)

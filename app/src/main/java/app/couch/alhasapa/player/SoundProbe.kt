@@ -30,21 +30,23 @@ object SoundProbe {
         /** `<audio>` and `<video>`: times playback stopped to wait for data, times the download stalled. */
         val waits: Int, val stalls: Int,
         val droppedFrames: Int, val frames: Int,
+        /** Its echo was taken out because gaps went on (a site with the lighter sound only, see [SoundScript]). */
+        val dry: Boolean = false,
     ) {
         val hasSound: Boolean get() = contexts > 0 || audios > 0 || videos > 0
     }
 
-    /** "\"playback,1,1,48000,21,180,1,953,0,0,175,190,0,0,0,0,0,0,0,0\"" (as evaluateJavascript returns it), or null. */
+    /** "\"playback,1,1,48000,21,180,1,953,0,0,175,190,0,0,0,0,0,0,0,0,0\"" (as evaluateJavascript returns it), or null. */
     fun parse(raw: String?): Reading? {
         val parts = raw?.trim('"')?.split(',') ?: return null
-        if (parts.size != 20) return null
+        if (parts.size != 21) return null
         val mode = parts[0].takeIf { SoundScript.Mode.of(it) != null } ?: return null
         val n = parts.drop(1).map { it.trim().toIntOrNull() ?: return null }
         return Reading(
             mode = mode, contexts = n[0], running = n[1], sampleRate = n[2], bufferMs = n[3], outputMs = n[4], counted = n[5] == 1,
             seconds = n[6] / 10.0, dropouts = n[7], dropoutMs = n[8], latencyMs = n[9], maxLatencyMs = n[10],
             audios = n[11], audiosPlaying = n[12], videos = n[13], videosPlaying = n[14], waits = n[15], stalls = n[16],
-            droppedFrames = n[17], frames = n[18],
+            droppedFrames = n[17], frames = n[18], dry = n[19] == 1,
         )
     }
 
@@ -74,6 +76,7 @@ object SoundProbe {
                 r.dropouts <= 0 -> "$ran s running, no gaps"
                 else -> "$ran s running, ${r.dropouts} ${if (r.dropouts == 1) "gap" else "gaps"} (${String.format(Locale.US, "%.2f", r.dropoutMs / 1000.0)} s of silence)"
             }
+            if (r.dry) parts += "its echo was taken out because of the gaps"
         }
         if (r.audios > 0) parts += "${r.audios} <audio> (${r.audiosPlaying} playing)"
         if (r.videos > 0) {
@@ -107,7 +110,8 @@ object SoundProbe {
             if (!r.hasSound) return Step(out, false)
             val l = logged
             val worse = l != null && (r.dropouts > l.dropouts || r.waits > l.waits || r.stalls > l.stalls)
-            if (l == null || r.seconds + 1.0 < l.seconds || (worse && now - loggedAt >= 60_000)) {
+            val dried = l != null && r.dry && !l.dry
+            if (l == null || r.seconds + 1.0 < l.seconds || dried || (worse && now - loggedAt >= 60_000)) {
                 line(r, host)?.let { out += it; logged = r; loggedAt = now }
             }
             var useLong = false
@@ -136,15 +140,16 @@ object SoundProbe {
 
 /**
  * Which buffer a site's sound gets on the TV: the browser's music buffer, or, once gaps were counted with it on this site, the longest
- * one. Kept per site on the device.
+ * one. Kept per site on the device. A site whose live-made sound is known to be more than the box can keep up with (`light`) gets the
+ * longest one from the start: there is no point in a first evening of gaps to find that out.
  */
 object SoundPolicy {
     private const val PREFS = "sound"
 
     fun key(host: String?): String = host.orEmpty().lowercase().removePrefix("www.")
 
-    fun mode(context: Context, host: String?): SoundScript.Mode =
-        SoundScript.Mode.of(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(host), null)) ?: SoundScript.Mode.PLAYBACK
+    fun mode(context: Context, host: String?, light: Boolean = false): SoundScript.Mode =
+        if (light) SoundScript.Mode.LONG else SoundScript.Mode.of(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(host), null)) ?: SoundScript.Mode.PLAYBACK
 
     fun useLong(context: Context, host: String?) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(key(host), SoundScript.Mode.LONG.id) }

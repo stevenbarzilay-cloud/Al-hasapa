@@ -23,6 +23,11 @@ package app.couch.alhasapa.player
  * (Measured with the sound's thread slowed: today's gaps began at six times slower than a desktop and at eight nothing was heard; the
  * lighter one had none at fourteen.) Such a page can also be played louder (`lift`): Wonderhop makes its music very quiet.
  *
+ * On the box itself that was heard, but stuttered (2.3.1): so such a page now also gets the longest buffer from the start, plays its notes
+ * from memory ([SoundBank], which runs right after this one), and has the rest computed [LIGHT_STEP] values at a time instead of 128, which
+ * is a quarter less work (a browser that does not know this wish leaves it at 128). And if the browser still counts [DRY_AFTER] gaps
+ * within ten seconds, the echo, the dearest thing left, is taken out for as long as the page is open: drier music rather than broken music.
+ *
  * The script also counts, for the report: what the page's sound engine was given, how long it ran, how many gaps the browser counted
  * (`playbackStats`, where the browser has it), and for `<audio>` and `<video>` how often they stopped to wait for data and how many
  * video frames were dropped. Numbers only; nothing of what the page shows, plays or holds.
@@ -47,10 +52,17 @@ object SoundScript {
     const val LIGHT_RATE = 24_000
     const val ECHO_S = 0.8
 
+    /** How much of a lighter sound is computed at a time (a power of two; the browser's own is 128). [SoundBank] sees to what begins in the middle of such a step. */
+    const val LIGHT_STEP = 1024
+
+    /** So many new gaps within ten seconds, on a page with the lighter sound, and its echo goes. */
+    const val DRY_AFTER = 4
+
     /** Runs at document start, before the page's own scripts (so the page's first audio context is already the mended one). */
     fun build(mode: Mode, light: Boolean = false, lift: Double = 1.0): String =
-        SOURCE.replace("__MODE__", mode.id).replace("__RATE__", if (light) "$LIGHT_RATE" else "0")
-            .replace("__ECHO__", if (light) "$ECHO_S" else "0").replace("__LIFT__", "$lift")
+        SOURCE.replace("__MODE__", mode.id).replace("__RATE__", if (light) "$LIGHT_RATE" else "0").replace("__STEP__", if (light) "$LIGHT_STEP" else "0")
+            .replace("__ECHO__", if (light) "$ECHO_S" else "0").replace("__DRY__", "$DRY_AFTER").replace("__LIFT__", "$lift") +
+            (if (light) SoundBank.SCRIPT else "")
 
     /** The numbers so far, as one line of comma-separated fields (see [SoundProbe.parse]); empty when the script is not there. */
     const val TAKE = "(function(){try{return window.__couchSound?window.__couchSound.take():''}catch(e){return ''}})()"
@@ -58,12 +70,13 @@ object SoundScript {
     private val SOURCE = """
 (function(){
   if(window.__couchSound) return;
-  var MODE='__MODE__', RATE=__RATE__, ECHO=__ECHO__, LIFT=__LIFT__;
-  var S={mode:MODE,ctx:[],media:[],waits:0,stalls:0};
+  var MODE='__MODE__', RATE=__RATE__, STEP=__STEP__, ECHO=__ECHO__, LIFT=__LIFT__;
+  var S={mode:MODE,ctx:[],media:[],waits:0,stalls:0,dry:0};
   try{Object.defineProperty(window,'__couchSound',{value:S})}catch(e){window.__couchSound=S}
   var Real=window.AudioContext||window.webkitAudioContext;
   if(Real){
     var HINT=MODE==='long'?0.2:(MODE==='playback'?'playback':null);
+    if(STEP>0) try{new OfflineAudioContext({numberOfChannels:1,length:1,sampleRate:RATE,renderSizeHint:STEP})}catch(e){STEP=0}
     // A page that asks for a buffer at least as long as ours keeps its own wish.
     var keeps=function(h){
       if(HINT===null) return true;
@@ -72,11 +85,12 @@ object SoundScript {
     };
     var pick=function(o){
       if(o!==undefined&&o!==null&&typeof o!=='object') return o;
-      var hint=!keeps(o?o.latencyHint:undefined), rate=RATE>0&&!(o&&o.sampleRate!==undefined);
-      if(!hint&&!rate) return o;
+      var hint=!keeps(o?o.latencyHint:undefined), rate=RATE>0&&!(o&&o.sampleRate!==undefined), step=STEP>0&&!(o&&o.renderSizeHint!==undefined);
+      if(!hint&&!rate&&!step) return o;
       var p={}; if(o) for(var k in o) p[k]=o[k];
       if(hint) p.latencyHint=HINT;
       if(rate) p.sampleRate=RATE;
+      if(step) p.renderSizeHint=STEP;
       return p;
     };
     var note=function(c){if(S.ctx.length<8) S.ctx.push(c)};
@@ -88,10 +102,10 @@ object SoundScript {
     }catch(e){}
   }
   // A lighter sound: a computed echo ("convolver") costs by its length and its channels, so a long one is cut, faded out and given one
-  // channel. The page still sees the one it gave.
+  // channel. The page still sees the one it gave. And should gaps still be counted, all echoes go.
   if(ECHO>0&&window.ConvolverNode){
     try{
-      var echo=Object.getOwnPropertyDescriptor(ConvolverNode.prototype,'buffer'), given=new WeakMap();
+      var echo=Object.getOwnPropertyDescriptor(ConvolverNode.prototype,'buffer'), given=new WeakMap(), echoes=[], gaps=[];
       var shorter=function(b){
         if(!b||!(b.duration>ECHO)) return b;
         var n=Math.round(ECHO*b.sampleRate), r=new AudioBuffer({length:n,numberOfChannels:1,sampleRate:b.sampleRate}), d=new Float32Array(n);
@@ -100,7 +114,14 @@ object SoundScript {
       };
       Object.defineProperty(ConvolverNode.prototype,'buffer',{configurable:true,enumerable:echo.enumerable,
         get:function(){return given.has(this)?given.get(this):echo.get.call(this)},
-        set:function(b){var s=b; try{if(!(this.context instanceof OfflineAudioContext)) s=shorter(b)}catch(e){} echo.set.call(this,s); if(s!==b) given.set(this,b); else given.delete(this)}});
+        set:function(b){
+          var s=b; try{if(!(this.context instanceof OfflineAudioContext)){s=S.dry?null:shorter(b);if(echoes.indexOf(this)<0&&echoes.length<8) echoes.push(this)}}catch(e){}
+          echo.set.call(this,s); if(s!==b) given.set(this,b); else given.delete(this)}});
+      var look=setInterval(function(){
+        var n=0; S.ctx.forEach(function(c){try{n+=c.playbackStats.underrunEvents}catch(e){}}); gaps.push(n); if(gaps.length>6) gaps.shift();
+        if(!(n-gaps[0]>=__DRY__)) return;
+        clearInterval(look); S.dry=1; echoes.forEach(function(c){var b=c.buffer; if(b){echo.set.call(c,null);given.set(c,b)}});
+      },2000);
     }catch(e){}
   }
   // Louder: what the page sends to the speakers goes through one step first, so many times louder and rounded off well before the most a
@@ -162,7 +183,7 @@ object SoundScript {
         try{var q=el.getVideoPlaybackQuality();drop+=q.droppedVideoFrames;frames+=q.totalVideoFrames}catch(e){}
       }else{au++; if(on) auP++}
     }
-    a.push(au,auP,vi,viP,S.waits,S.stalls,drop,frames);
+    a.push(au,auP,vi,viP,S.waits,S.stalls,drop,frames,S.dry);
     return MODE+','+a.join(',');
   };
 })();
