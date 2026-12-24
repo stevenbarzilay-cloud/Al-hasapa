@@ -181,6 +181,9 @@ class TvController(val enabled: Boolean, density: Float) {
     /** Pictures of the game for the phones in touch mode: set by the game's screen on a TV (none on the home). */
     var frameSource: app.couch.alhasapa.remote.FrameSource? = null
 
+    /** The game in front is about all the box can do as it is (drawn the lean way): it is pictured seldom. Set by the game's screen. */
+    var heavyGame = false
+
     /** A phone shows the game in touch mode: the paw stays away meanwhile (the phone's finger points instead). */
     var phoneTouch by mutableStateOf(false)
         private set

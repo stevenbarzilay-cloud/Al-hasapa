@@ -139,8 +139,9 @@ object SoundBank {
   function begin(p,g,a){
     var c=p.n.context, r=c.sampleRate, q=(c.renderQuantumSize||128)/r, k=0, f=0, into=a-Math.floor(a/q+1e-6)*q, s, v;
     if(q<.01||!(a>0)||into*r<1) return a;
-    p.ops.forEach(function(o){if(o[0]==='frequency'&&o[1]&&++k===1&&o[3]==='setValueAtTime') f=+o[2][0]}); if(f>0) VAL.set.call(p.n.frequency,f); else f=VAL.get.call(p.n.frequency);
-    if(k<2&&!g.some(function(m){return m.to.some(function(l){return l.q===p&&l.x})})) return a;
+    p.ops.forEach(function(o){if(o[0]!=='frequency'||!o[1]) return; if(k===0&&f===0&&o[3]==='setValueAtTime'&&o[2][1]<=+p.go[0]+.002) f=+o[2][0]; else k++});
+    if(f>0) VAL.set.call(p.n.frequency,f); else f=VAL.get.call(p.n.frequency);
+    if(k===0&&!g.some(function(m){return m.to.some(function(l){return l.q===p&&l.x})})) return a;
     s=a-Math.ceil((into+1/r)*f)/f; if(!(s>now(c)+.002)) return a;
     v=p.gate=make.Gain.call(c); VAL.set.call(v.gain,0); A.setValueAtTime.call(v.gain,1,a); con.call(p.n,v); return s;
   }

@@ -85,7 +85,10 @@ class PlayerActivity : ComponentActivity() {
         // Touch mode (1.9.8): a game played by dragging turns the phone to touch mode by itself, and the phone is shown the game's page.
         if (tv.enabled) {
             remote.touchGame = !session.loginMode && session.gameId?.let { app.catalog.game(it)?.touch } == true
-            remote.frameSource = FrameSource { w, crop, done -> picturePage(w, crop, done) }
+            remote.frameSource = object : FrameSource {
+                override fun capture(maxWidth: Int, crop: app.couch.alhasapa.remote.KeyLink.Crop?, done: (android.graphics.Bitmap?) -> Unit) = picturePage(maxWidth, crop, done)
+                override val heavy get() = remote.heavyGame
+            }
         }
 
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

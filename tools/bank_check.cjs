@@ -58,10 +58,11 @@ window.effects=async()=>{
   return {out,ended:B.ended,bank:window.__couchBank?__couchBank.take():''};
 };
 // Four of a kind for something that has just happened, 0.07 to 0.08 s apart, so somewhere in the middle of a computing step: how like it should be the first
-// 50 ms of each are (1: the same). A pitch that is set as the sound begins, one that falls, and one wave that moves the other.
+// 50 ms of each are (1: the same). A pitch that is set as the sound begins, one that changes on the way, one that falls, and one wave that moves the other.
 window.begins=async()=>{
   const {c,bus,take}=await studio(), out={}, E=(g,t,v)=>{g.gain.setValueAtTime(1e-4,t);g.gain.exponentialRampToValueAtTime(v,t+.002);g.gain.setValueAtTime(v,t+.05);g.gain.linearRampToValueAtTime(0,t+.055)}; await wait(300);
   const kinds={set:(c,to,t)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(880,t);E(g,t,.5);o.connect(g).connect(to);o.start(t);o.stop(t+.06)},
+    step:(c,to,t)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=600;o.frequency.setValueAtTime(900,t+.025);E(g,t,.5);o.connect(g).connect(to);o.start(t);o.stop(t+.06)},
     fall:(c,to,t)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(1600,t);o.frequency.exponentialRampToValueAtTime(200,t+.05);E(g,t,.5);o.connect(g).connect(to);o.start(t);o.stop(t+.06)},
     moved:(c,to,t)=>{const o=c.createOscillator(),g=c.createGain(),m=c.createOscillator(),k=c.createGain();o.frequency.value=700;m.frequency.value=1400;k.gain.setValueAtTime(1500,t);k.gain.exponentialRampToValueAtTime(50,t+.05);m.connect(k).connect(o.frequency);E(g,t,.5);o.connect(g).connect(to);m.start(t);o.start(t);m.stop(t+.06);o.stop(t+.06)}};
   for(const [name,f] of Object.entries(kinds)){
@@ -69,7 +70,7 @@ window.begins=async()=>{
     const t=c.currentTime+.01, at=[0,.07,.15,.22]; at.forEach(x=>f(c,bus,t+x)); await wait(700); const d=await take(t,.5); let first=0; while(first<d.length&&Math.abs(d[first])<.01) first++;
     out[name]=at.map(x=>{let best=0;for(let l=-60;l<=60;l++){const s=first+Math.round(x*24000)+l;let a=0,b=0,q=0;for(let i=0;i<1200;i++){const u=ideal[i],v=d[s+i]||0;a+=u*v;b+=u*u;q+=v*v}best=Math.max(best,a/Math.sqrt(b*q+1e-12))}return +best.toFixed(3)});
   }
-  return {out,live:window.__couchBank?+__couchBank.take().split(',')[3]:12};
+  return {out,live:window.__couchBank?+__couchBank.take().split(',')[3]:16};
 };
 // The computing on the side fails: everything is heard as the page built it.
 window.broken=async()=>{
@@ -102,7 +103,7 @@ window.broken=async()=>{
   ok(same && f1.out[0][0] < 80 && f1.out[1][0] < 80, `three beeps for something that just happened: at once and whole, new (${f1.out[0]}) and from memory (${f1.out[1]})`);
   ok(f1.out[2][0] >= 200 && f1.out[2][0] < 380, `asked for in a turn that then goes on for 250 ms: heard at its end, and whole (${f1.out[2]}; without the script ${f0.out[2]})`);
   const [b0, b1, b2] = await Promise.all([run('begins', null, 128), run('begins', null, 1024), run('begins', BANK)]); const least = b => Math.min(...Object.values(b.out).flat()), say = b => Object.entries(b.out).map(([k, v]) => `${k} ${v.join(' ')}`).join(', ');
-  ok(least(b2) > .97 && b2.live === 12 && least(b1) < .8, `computed in large steps, every sound still begins in tune, wherever in a step (${say(b2)}; the browser by itself, large steps: ${say(b1)}; small ones: ${say(b0)})`);
+  ok(least(b2) > .97 && b2.live === 16 && least(b1) < .8, `computed in large steps, every sound still begins in tune, wherever in a step (${say(b2)}; the browser by itself, large steps: ${say(b1)}; small ones: ${say(b0)})`);
   ok(k1.every(x => x > .15) && k1.errors.length === 0, `when computing on the side fails, everything is still heard (${k1.join(' ')})`);
   const once = await browser.newPage(); await once.route('**/*', r => r.fulfill({ contentType: 'text/html', body: '<p>x' })); await once.goto('https://game.test/'); ok(await once.evaluate(s => { (0, eval)(s); const c = AudioNode.prototype.connect; (0, eval)(s); return c === AudioNode.prototype.connect && typeof __couchBank.take === 'function'; }, BANK), 'run twice it is there once');
   await browser.close(); console.log(bad ? `\n${bad} FAILED` : '\nall passed'); process.exit(bad ? 1 : 0);

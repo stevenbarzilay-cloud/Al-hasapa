@@ -81,6 +81,13 @@ class ByTheMinuteTest {
     }
 
     @Test
+    fun theMinutesAPhoneWasShownTheGameAreMarked() {
+        val m = ByTheMinute("x", START)
+        for (i in 0..8) { m.onBox(ByTheMinute.Box(100, 4, 0, -1), START + 1_000 + i * 20_000L); if (i in 3..5) m.onPhone(START + 1_000 + i * 20_000L) }
+        assertEquals("x by the minute, 1-3: the box at full speed; pictured for a phone in touch mode - yes -", m.closing())
+    }
+
+    @Test
     fun aGameLeftAloneForAWhileHasMinutesWithoutNumbers() {
         val m = ByTheMinute("x", START)
         assertEquals("the first minute is not over for sure yet", emptyList<String>(), m.play(0, 1, { 25 }, { 12 }))

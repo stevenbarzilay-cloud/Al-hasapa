@@ -13,4 +13,10 @@ fun interface FrameSource {
      * next call: it is read before that call is made.
      */
     fun capture(maxWidth: Int, crop: KeyLink.Crop?, done: (Bitmap?) -> Unit)
+
+    /**
+     * The game is about all the box can do as it is (2.3.1: it is drawn the lean way, see LeanCanvas), and never stands still: it is pictured
+     * seldom while nobody points at it on a phone.
+     */
+    val heavy: Boolean get() = false
 }

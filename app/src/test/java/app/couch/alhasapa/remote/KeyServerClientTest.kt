@@ -155,6 +155,42 @@ class KeyServerClientTest {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun aGameHeavyForTheBoxIsPicturedSeldomUntilSomebodyPointsAtItOnThePhone() {
+        val phone = paired()
+        // A world that never stands still, on a box that has nothing to spare (2.3.1).
+        val made = java.util.concurrent.atomic.AtomicInteger()
+        source = object : FrameSource {
+            override val heavy = true
+            override fun capture(maxWidth: Int, crop: KeyLink.Crop?, done: (android.graphics.Bitmap?) -> Unit) {
+                val shade = made.incrementAndGet() * 50 % 250
+                done(android.graphics.Bitmap.createBitmap(64, 36, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(shade, 90, 40)) })
+            }
+        }
+        /** Time goes by, and the phone shows each picture as it comes: how many were made? */
+        fun pictures(ms: Long): Int {
+            val before = made.get()
+            repeat((ms / 25).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(25)); phone.frame.value?.let { phone.frameShown(it.n) }; Thread.sleep(8) }
+            return made.get() - before
+        }
+        phone.mirror(true, 480)
+        waitTicking("the first picture comes at once") { phone.frame.value != null }
+        pictures(KeyServer.ACTING_MS + 500)
+        val resting = pictures(10_000)
+        assertTrue("then one every few seconds ($resting in ten)", resting in 3..5)
+
+        val before = made.get()
+        phone.send(Msg.Touch(KeyLink.TouchAction.DOWN, 0.5f, 0.5f))
+        waitFor("a finger: a new picture, without waiting for the next one's turn") { made.get() > before }
+        val acting = pictures(3_000)
+        assertTrue("and then as often as ever ($acting in three seconds)", acting > resting)
+
+        pictures(KeyServer.ACTING_MS)
+        val again = pictures(5_000)
+        assertTrue("the finger gone for a while: seldom again ($again in five)", again in 1..3)
+    }
+
+    @Test
     fun eachOfUsChangesTheirOwnLookOnTheirPhoneAndTheTvAndTheOtherPhoneFollow() {
         // Roni's phone: Roni changed her name and colour there (newer than the TV's); it also knows an older Steve.
         RemoteStore(context).me = "b"

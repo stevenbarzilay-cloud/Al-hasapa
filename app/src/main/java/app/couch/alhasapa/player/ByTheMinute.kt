@@ -26,6 +26,7 @@ class ByTheMinute(private val host: String, private val startedAt: Long) {
         var windowMs = 0L; var pictures = 0; var costMs = 0L
         var sound = false; var gaps = 0; var silenceMs = 0
         var box: Box? = null
+        var phone = false
     }
 
     private val minutes = ArrayList<Minute>()
@@ -55,6 +56,9 @@ class ByTheMinute(private val host: String, private val startedAt: Long) {
         box = if (o == null) b else Box(minOf(o.speed, b.speed), minOf(o.cores, b.cores), maxOf(o.heat, b.heat), minOf(o.freeMb, b.freeMb))
     }
 
+    /** A phone shows the game in touch mode, so the box pictures its screen for it again and again. */
+    fun onPhone(now: Long) { at(now).phone = true }
+
     /** A line when the first minute, or five more, are over (and what was counted in the last of them has come in). */
     fun due(now: Long): String? {
         val over = ((now - SETTLE_MS - startedAt) / 60_000).toInt()
@@ -77,6 +81,7 @@ class ByTheMinute(private val host: String, private val startedAt: Long) {
             part.sumOf { it.silenceMs }.takeIf { it > 0 }?.let { "$it ms of silence" },
             boxWords(part.map { it.box }),
             row { m -> m.box?.freeMb?.takeIf { it >= 0 }?.toString() }?.let { "free memory $it MB" },
+            row { m -> if (m.phone) "yes" else null }?.let { "pictured for a phone in touch mode $it" },
         )
         if (parts.isEmpty()) return null
         return "$host by the minute, ${from + 1}${if (part.size > 1) "-${from + part.size}" else ""}: " + parts.joinToString("; ")

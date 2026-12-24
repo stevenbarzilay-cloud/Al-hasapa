@@ -275,6 +275,7 @@ fun PlayerScreen(
             delay(SOUND_FIRST_LOOK_MS)
             while (true) {
                 minutes?.onBox(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ByTheMinute.box(context) }, android.os.SystemClock.uptimeMillis())
+                if (tv?.phoneTouch == true) minutes?.onPhone(android.os.SystemClock.uptimeMillis())
                 runCatching {
                     view.evaluateJavascript(SoundScript.TAKE) { raw ->
                         val now = android.os.SystemClock.uptimeMillis()
@@ -461,8 +462,8 @@ fun PlayerScreen(
 
     // On a TV the game's frame lives in the dock at the left edge.
     if (tv != null) {
-        SideEffect { tv.dockExtras = { slim -> PlayerTvDock(slim, tv, chrome, actions) } }
-        DisposableEffect(tv) { onDispose { tv.dockExtras = null } }
+        SideEffect { tv.dockExtras = { slim -> PlayerTvDock(slim, tv, chrome, actions) }; tv.heavyGame = profile.tvLean }
+        DisposableEffect(tv) { onDispose { tv.dockExtras = null; tv.heavyGame = false } }
     }
 
     BackHandler {

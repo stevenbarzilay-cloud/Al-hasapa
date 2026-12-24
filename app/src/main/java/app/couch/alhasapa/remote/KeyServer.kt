@@ -339,7 +339,7 @@ class KeyServer(
                     // Zoomed in or out while showing: the next picture is of the new part, at once (the one on the way is let go).
                     awaiting = -1; toldNone = null
                     if (!zoomOnly) hasPicture = false else unchangedReset = true
-                    main.post { frameTick() }
+                    main.post { lastInputAt = SystemClock.uptimeMillis(); frameTick() }
                 }
                 true
             }
@@ -437,6 +437,7 @@ class KeyServer(
                             main.removeCallbacks(padRested); main.postDelayed(padRested, PAD_REST_MS)
                         }
                         onInput(m)
+                        phoneActed()
                     }
                 }
                 true
@@ -642,6 +643,20 @@ class KeyServer(
     @Volatile private var unchangedReset = false
     private var mirroringNow = false
     private var uprightNow = 0f
+    /** When a phone last did anything to the game (a finger, a key, a zoom). The pictures of a heavy game rest while none does. */
+    private var lastInputAt = Long.MIN_VALUE / 2
+    /** For the report: how many pictures were made since a phone began to show the game, and what they cost together. */
+    private var taken = 0
+    private var takenMs = 0L
+    private var takenFrom = 0L
+
+    /** On the main thread. If the pictures were resting, the phone that points at the game now is shown it as it is at once. */
+    private fun phoneActed() {
+        val now = SystemClock.uptimeMillis()
+        val rested = now - lastInputAt > ACTING_MS
+        lastInputAt = now
+        if (rested && mirroringNow) frameTick()
+    }
 
     private fun frameTick() {
         main.removeCallbacks(frameTickR)
@@ -652,7 +667,9 @@ class KeyServer(
             mirroringNow = on
             if (!on) { lastJpeg = null; unchanged = 0 }
             runCatching { onMirroring(on) }
-            Flight.log(if (on) "touch mode: a phone shows the game" else "touch mode: no phone shows the game now")
+            val made = if (taken > 0) " ($taken pictures of it in ${(now - takenFrom) / 1000} s, ${takenMs / taken} ms each)" else ""
+            Flight.log(if (on) "touch mode: a phone shows the game" else "touch mode: no phone shows the game now$made")
+            taken = 0; takenMs = 0; takenFrom = now
         }
         // A phone held upright (2.0.2): the game is shown shaped like it, for as long as one is (the first that said so).
         val up = watching.firstOrNull { it.mirrorUp > 0f }?.mirrorUp ?: 0f
@@ -680,8 +697,14 @@ class KeyServer(
         val due = watching.filter { it.awaiting < 0 || (now - it.sentAt > FRAME_LOST_MS && now - it.heardAt < HEARD_MS) }
         if (due.isEmpty()) { main.postDelayed(frameTickR, FRAME_LOST_MS); return }
         // The box spends at most about a third of its time on pictures (one that cost 60 ms waits 180 ms for the next), and a page
-        // that stands still is pictured a couple of times a second only.
-        val gap = if (unchanged >= 2 && due.all { it.hasPicture }) IDLE_FRAME_MS else maxOf(MIN_FRAME_MS, frameCost * 3)
+        // that stands still is pictured a couple of times a second only. A world that is drawn anew all the time never stands still, and
+        // needs that third itself: a new picture of it every few seconds, unless somebody is just pointing at it on a phone.
+        val shown = due.all { it.hasPicture }
+        val gap = when {
+            shown && source.heavy && now - lastInputAt > ACTING_MS -> maxOf(HEAVY_FRAME_MS, frameCost * 3)
+            shown && unchanged >= 2 -> IDLE_FRAME_MS
+            else -> maxOf(MIN_FRAME_MS, frameCost * 3)
+        }
         val wait = lastFrameAt + gap - now
         if (wait > 0) { main.postDelayed(frameTickR, wait); return }
         capturing = true
@@ -722,6 +745,7 @@ class KeyServer(
         main.post {
             capturing = false
             frameCost = SystemClock.uptimeMillis() - started
+            taken++; takenMs += frameCost
             if (jpeg == null) { lastJpeg = null; main.postDelayed(frameTickR, CAPTURE_RETRY_MS); return@post }
             if (same) unchanged++ else { unchanged = 0; lastJpeg = jpeg }
             frameTick()
@@ -768,6 +792,9 @@ class KeyServer(
         /** Touch mode: the pictures' pace (at most about nine a second; a couple a second while the page stands still) and quality. */
         const val MIN_FRAME_MS = 110L
         const val IDLE_FRAME_MS = 400L
+        /** A game that is heavy for the box: a new picture this often, until somebody points at it, and for so long after that at the usual pace. */
+        const val HEAVY_FRAME_MS = 2_500L
+        const val ACTING_MS = 4_000L
         const val FRAME_QUALITY = 60
         /** The narrowest picture asked for is made this wide all the same. */
         const val MIN_FRAME_WIDTH = 160

@@ -116,9 +116,14 @@ old lag").**
   computed in large steps, with the longest buffer from the start (`SoundScript`, `light`). All in all a quarter of the work: with the
   sound's own thread fifteen times slower 2.3.0 lost 5.7 of 33 seconds in 268 gaps, and this none, nor at twenty-five times. As loud as
   before, within a tenth of a decibel. Should the box still count four gaps within ten seconds, the echo goes too, by itself.
+- **A phone in touch mode takes less of the box.** While a phone shows the game, the TV copies its screen for it again and again; a page
+  that stands still is copied seldom, but a world that never does took up to a third of the box's time for as long as touch mode was open.
+  A game drawn the lean way is now pictured every 2.5 seconds while nobody points at it, and at the usual pace from the first touch until
+  four seconds after the last (`FrameSource.heavy`, `KeyServer`). When touch mode ends the report says how many pictures were made and
+  what each cost.
 - **The report says it minute by minute** (`ByTheMinute`): pictures a second and what each cost, gaps in the sound, and how the box itself
-  was doing: whether it slowed its processor down (warm boxes do), switched parts of it off, or ran out of memory. After the first minute
-  and then every five.
+  was doing: whether it slowed its processor down (warm boxes do), switched parts of it off, ran out of memory, or made pictures for a
+  phone. After the first minute and then every five.
 - `tools/bank_check.cjs` plays a tune with every kind of part twice, with the memory and without, and compares it value by value; and what
   the page may do to a sound: stop it, silence it, ask for one at once, in the middle of a long turn, or with the computing gone wrong.
 - *Not known from here:* what the box does when it is warm. If it still slows down after some minutes, the report's "by the minute" line
