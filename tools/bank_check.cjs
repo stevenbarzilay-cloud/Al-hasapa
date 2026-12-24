@@ -72,6 +72,16 @@ window.begins=async()=>{
   }
   return {out,live:window.__couchBank?+__couchBank.take().split(',')[3]:16};
 };
+// The page's thread is busy: one long wait that uses up most of what was planned, then a picture of 0.3 s after every look at the clock. How far on
+// is the time each look is shown, and how long before its moment is the latest of the notes planned?
+window.waits=async()=>{
+  const {c,bus}=await studio(), B=band(c), t0=c.currentTime+.4, ahead=[]; let i=0, turn=0, soonest=9;
+  await new Promise(done=>{const id=setInterval(()=>{
+    const until=c.currentTime+.3, now=c.currentTime, busy=turn<40?0:turn===40?1200:300, q=performance.now(); if(turn>40) ahead.push(+(until-.3-now).toFixed(2));
+    for(;t0+i*.2<until;i++){if(turn>20) soonest=Math.min(soonest,t0+i*.2-now);B.hat(bus,t0+i*.2,.5)}
+    while(performance.now()-q<busy); if(++turn>48){clearInterval(id);done()}},50)});
+  return {ahead,soonest:+soonest.toFixed(2)};
+};
 // The computing on the side fails: everything is heard as the page built it.
 window.broken=async()=>{
   const real=OfflineAudioContext.prototype.startRendering; OfflineAudioContext.prototype.startRendering=()=>Promise.reject(new Error('no'));
@@ -95,7 +105,8 @@ window.broken=async()=>{
   ok(t.length === 9 && t[0] === m.n && t[1] >= 15 && t[2] >= 5 && t[4] === 0 && t[8] === 1024, `asked, from memory, made, live, lost, KB, ms a lot, ms ahead, computed at a time: ${m.bank}`);
   ok(Math.max(...a.planned) <= .31 && Math.max(...m.planned) > 1.2 && t[7] > 1000, `planned well ahead: ${Math.max(...m.planned)} s instead of ${Math.max(...a.planned)} s`);
   ok(a.errors.length + m.errors.length === 0, `no errors in the page (${m.errors.join(' | ') || 'none'})`);
-  const [h0, h1, f0, f1, k1] = await Promise.all([run('hands', null), run('hands', BANK), run('effects', null), run('effects', BANK), run('broken', BANK)]);
+  const [h0, h1, f0, f1, k1, w0, w1] = await Promise.all([run('hands', null), run('hands', BANK), run('effects', null), run('effects', BANK), run('broken', BANK), run('waits', null), run('waits', BANK)]);
+  ok(w1.ahead.length === 8 && Math.min(...w1.ahead) > 1.3 && w1.soonest > .3 && w0.soonest < 0, `after a wait of 1.2 s, and with pictures of 0.3 s from then on, still planned well ahead (${w1.ahead.join(' ')}), and no note late (${w1.soonest} s before its moment at the least; without the script ${w0.soonest})`);
   const heard = h => h.levels.map(([x, y]) => (x > .1 ? 'on' : 'off') + '-' + (y > .1 ? 'on' : 'off')).join(' ');
   ok(heard(h1) === heard(h0) && heard(h0) === 'on-on on-off off-off off-off on-off on-off', `stopped early, silenced or stopped before it is heard and while it is: as without the script (${heard(h1)})`);
   ok(h1.drone[0] > .15 && h1.drone[1] < .01 && h1.droneLive === 1, `a sound without an end is left to the page, and stops when told (${h1.drone.join(' then ')})`);

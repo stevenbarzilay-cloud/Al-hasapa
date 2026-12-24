@@ -256,11 +256,13 @@ object SoundBank {
 
   // 4. A page that plans its music from a fast clock of its own looks at the sound's time first and plans a little beyond it. That first look
   // sees a time further on, so the notes are planned well ahead, however long the page is then busy with something else. Every other look sees the time as it is.
-  var set=window.setInterval, seen=new WeakMap(), heard=[];
+  // How far on grows by a quarter of a second with every look, and stays: after a long wait the next look makes up for all of it. (While the
+  // pictures take the page longer than that, looks are rare, and what one wait had used up was never won back before the next.)
+  var set=window.setInterval, lead=new WeakMap(), heard=[];
   Object.defineProperty(B,'currentTime',{configurable:true,enumerable:NOW.enumerable,get:function(){
-    var t=NOW.get.call(this), k=tick, h; if(k===null||this instanceof OfflineAudioContext) return t;
+    var t=NOW.get.call(this), k=tick, a; if(k===null||this instanceof OfflineAudioContext) return t;
     if(k.read){k.page=true;return t} k.read=true; if(!k.on||off>3) return t;
-    h=Math.max(t,Math.min(t+AHEAD,(seen.get(this)||t)+.25)); seen.set(this,h); S.ahead=h-t; return h}});
+    a=Math.min(AHEAD,(lead.get(this)||0)+.25); lead.set(this,a); S.ahead=a; return t+a}});
   window.setInterval=function(f,ms){
     if(typeof f!=='function'||!(ms>=10&&ms<=60)) return set.apply(window,arguments);
     var k={runs:0,reads:0,on:false,read:false,page:false}, a=[].slice.call(arguments); a[0]=function(){
