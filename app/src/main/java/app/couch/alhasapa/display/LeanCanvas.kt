@@ -15,20 +15,24 @@ import java.util.Locale
  * tenth to a quarter of a second. With what is here: 26 and 13, and a press waits for nothing.
  *
  * On the box itself (2.3.0) it "started well, and after five minutes it was back at the same lag" (2.3.1). Not that it grows heavier with
- * time: the first journeys went through light places, and the next ones, to the past and the future, through heavy ones. One age of
- * seventeen, with its smoking chimneys, costs ten times the others (95,000 rectangles a picture, nine tenths of them out of sight), and
- * two of our own savings had missed that journey: its screen-wide layers were not the ones taken out (see `tvCss` in the table), and the
- * whole screen was put together twice for every picture. So the gathering was made lighter still, and [PACE] asks for a frame only when
- * a picture is due.
+ * time: the site leads from one journey to the next, first through light places (the sky, the sea) and then, to the past and the future,
+ * through heavy ones. One age of seventeen, with its smoking chimneys, costs ten times the others (95,000 rectangles a picture, nine
+ * tenths of them out of sight), and two of our own savings had missed that journey: its screen-wide layers were not the ones taken out
+ * (see `tvCss` in the table), and the whole screen was put together twice for every picture. In a browser that draws through a graphics
+ * chip, an evening from end to end: from the third journey on the chip had three times the first one's work for each picture, and twice the
+ * memory in use. Now both stay about where they were. The gathering was made lighter still too, and [PACE] asks for a frame only
+ * when a picture is due.
  *
  * Three things, none of which knows anything about the game:
  *  - [RECTS]: what cannot be seen is not painted. Rectangles and layers outside the canvas are skipped, empty layers too, a layer is
  *    painted only where it holds something, and hundreds of tiny plain rectangles or small copies in a row are put together into one
  *    picture first. The canvas ends up with the pixels it would have had (`tools/lean_check.cjs` compares them over random drawings).
- *  - [PACE]: at most thirty pictures a second, and after each one a rest of a fifth of what it cost. However slow the box and heavy the
- *    scene, a sixth of the page's time stays free for what cannot wait: a press on the remote, typing, the sound's next notes. Left
- *    alone, such a page starts the next picture the moment the last one is done, and everything else queues behind it. (It was a third
- *    until the music was planned well ahead, see [app.couch.alhasapa.player.SoundBank]: now a sixth is enough.)
+ *  - [PACE]: at most thirty pictures a second, and after each one a rest of a fifth of what it cost, the wait for the screen's next beat
+ *    counted in. However slow the box and heavy the scene, about a sixth of the page's time stays free for what cannot wait: a press on
+ *    the remote, typing, the sound's next notes. Left alone, such a page starts the next picture the moment the last one is done, and
+ *    everything else queues behind it. (It was a third until the music was planned well ahead, see
+ *    [app.couch.alhasapa.player.SoundBank]: now a sixth is enough.) The other way round holds too: while the page prepares the next part
+ *    of its world it never stops queueing, and the pictures do not wait behind that.
  *  - [ratio]: the page is told of a screen with fewer dots, so a world made of large pixels is painted with fewer of them. Its text and
  *    buttons are ordinary page elements and stay as sharp as they were.
  *
@@ -374,7 +378,7 @@ object LeanCanvas {
 
     /**
      * At most thirty pictures a second, and a rest after each of a fifth of what it cost (see the class comment). The cost is counted from the
-     * page's first line to the moment the browser has painted too: a message sent to itself arrives only then. Runs at document start, once.
+     * page's first line to the moment the browser has painted too: a task of our own, given then, comes only after that. Runs at document start, once.
      */
     internal const val PACE = """(function(){
   if(window.__couchPace) return;
@@ -382,24 +386,30 @@ object LeanCanvas {
   if(typeof raf!=='function'||typeof caf!=='function'||typeof MessageChannel!=='function') return;
   // The browser is asked for a frame only when a picture is due, and whichever it gives is used: one asked for too early would put the whole
   // screen together for nothing. When it gives the next frame to begin, it is asked LEAD before that; when it gives the one that has already
-  // begun, on time.
-  var EVERY=1000/30, REST=1/5, LONGEST=60, LEAD=11, now=function(){return performance.now()};
+  // begun, on time. WAIT: what the wait for the screen's next beat adds to a rest by itself, at the least.
+  var EVERY=1000/30, REST=1/5, LONGEST=60, LEAD=11, WAIT=4, now=function(){return performance.now()};
   var q=new Map(), running=null, id=0, asked=false, drawing=false, base=-1e9, end=0, began=0, cost=0, at=0, S={n:0,ms:0,t0:now()};
   try{Object.defineProperty(window,'__couchPace',{value:S})}catch(e){window.__couchPace=S}
   S.take=function(){var t=now(),r=[Math.round(t-S.t0),S.n,Math.round(S.ms)].join(',');S.n=0;S.ms=0;S.t0=t;return r};
-  var ch=new MessageChannel();
-  ch.port1.onmessage=function(){end=now();var c=end-began;S.n++;S.ms+=c;cost=cost?cost*.75+c*.25:c;drawing=false;ask()};
+  // Our own two steps between pictures (it is painted; its rest is over) go ahead of whatever the page has queued. While Wonderhop prepares
+  // a part of its world it keeps the queue full, and each step waited behind a slice of that: a third fewer pictures, right as a journey starts.
+  var ch=new MessageChannel(), sch=window.scheduler, post=sch&&typeof sch.postTask==='function'?sch.postTask:null;
+  ch.port1.onmessage=done;
+  function soon(f,d){
+    if(post) post.call(sch,f,d>0?{priority:'user-blocking',delay:d}:{priority:'user-blocking'}); else if(d>0) setTimeout(f,d); else ch.port2.postMessage(0);
+  }
+  function done(){end=now();var c=end-began;S.n++;S.ms+=c;cost=cost?cost*.75+c*.25:c;drawing=false;ask()}
   function next(){at=now();raf.call(window,go)}
   function ask(){
     if(asked||drawing||!q.size) return; asked=true;
-    var d=Math.max(base+EVERY,end+Math.min(LONGEST,cost*REST))-now();
-    if(d>0) setTimeout(next,d); else next();
+    var d=Math.max(base+EVERY,end+Math.min(LONGEST,cost*REST-WAIT))-now();
+    if(d>0) soon(next,d); else next();
   }
   function go(t){
     asked=false; if(!q.size) return;
     running=q; q=new Map(); base=t>at?t-LEAD:at-1; began=now(); drawing=true;
     running.forEach(function(cb){try{cb.call(window,t)}catch(e){setTimeout(function(){throw e})}});
-    running=null; ch.port2.postMessage(0);
+    running=null; soon(done,0);
   }
   window.requestAnimationFrame=function(cb){if(typeof cb!=='function') return raf.call(window,cb);q.set(++id,cb);ask();return id};
   window.cancelAnimationFrame=function(i){if(!q.delete(i)&&!(running&&running.delete(i))) caf.call(window,i)};

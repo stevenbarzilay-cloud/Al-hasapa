@@ -3,7 +3,7 @@
 //    the same to the last bit; see-through ones may be one step apart, because the browser's own rounding of a blended picture depends
 //    on how wide a piece of it is painted;
 //  - what lies outside is skipped, empty layers too, tiny rectangles are put together, and all of that is counted;
-//  - the pace: at most thirty pictures a second, a rest after a heavy one, a press answered in between, and the page's own rules for
+//  - the pace: at most thirty pictures a second, also while the page is busy in the background, a rest after a heavy one, a press answered in between, and the page's own rules for
 //    asking and taking back a picture hold;
 //  - the page is told of fewer dots, its own lighter setting is asked for once, and only decorations stop.
 // 1) ./gradlew :app:testTvDebugUnitTest --tests "app.couch.alhasapa.display.*"   (writes app/build/display-scripts/display-tv-wonderhop.js)
@@ -132,7 +132,7 @@ async function open(browser, ours, extra) {
   ok(/fort/.test(await kept.p.evaluate(() => localStorage.getItem('wh-niveau-graphique'))), 'a level already chosen on this TV stays'); await kept.close();
 
   // The pace.
-  const pace = (busy, secs) => t.p.evaluate(([busy, secs]) => new Promise(done => {
+  const pace = (busy, secs, p = t.p) => p.evaluate(([busy, secs]) => new Promise(done => {
     let n = 0, stop = false; const waits = []; const ch = new MessageChannel(); let at = 0; ch.port1.onmessage = () => waits.push(performance.now() - at); const tick = setInterval(() => { at = performance.now(); ch.port2.postMessage(0); }, 23);
     const frame = () => { if (stop) return; n++; const x = performance.now(); while (performance.now() - x < busy); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
     setTimeout(() => { stop = true; clearInterval(tick); waits.sort((a, b) => a - b); done({ rate: n / secs, wait: waits[waits.length >> 1] }); }, secs * 1000);
@@ -145,8 +145,24 @@ async function open(browser, ours, extra) {
   const f = await counted.p.evaluate(() => new Promise(done => { let n = 0; const a = window.__asked, frame = () => { n++; if (n < 50) requestAnimationFrame(frame); else done({ n, asked: window.__asked - a }); }; requestAnimationFrame(frame); }));
   ok(f.asked <= f.n * 1.1, `a frame of the browser for every picture, and none besides (${f.asked} for ${f.n})`); await counted.close();
   const heavy = await pace(60, 3);
-  ok(heavy.rate > 8 && heavy.rate < 13.6, `pictures of 60 ms each: a rest after every one (${heavy.rate.toFixed(1)} a second; left alone 15)`);
+  ok(heavy.rate > 8 && heavy.rate < 14.8, `pictures of 60 ms each: a rest after every one (${heavy.rate.toFixed(1)} a second; left alone 15 to 16)`);
   ok(heavy.wait < 45, `and what cannot wait gets in between (a call waits ${heavy.wait.toFixed(0)} ms)`);
+  // A page that prepares something in small slices, sent back to back (this one does, as a journey starts): its queue is never empty. (Our own
+  // steps between two pictures used to wait in it, and there were 24 a second.)
+  const busy = await open(browser, true), beside = await busy.p.evaluate(() => new Promise(done => {
+    let n = 0, stop = false, work = 0; const busy = ms => { const x = performance.now(); while (performance.now() - x < ms); }, ch = new MessageChannel();
+    ch.port1.onmessage = () => { if (stop) return; const x = performance.now(); busy(5); work += performance.now() - x; ch.port2.postMessage(0); };
+    const e = document.createElement('canvas'); e.width = 720; e.height = 405; e.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:9'; document.body.replaceChildren(e); // (nothing else that moves: that would keep the browser's frames coming)
+    const g = e.getContext('2d');
+    const frame = () => { if (stop) { e.remove(); return; } n++; g.fillStyle = `rgb(${n * 7 % 255},90,120)`; g.fillRect(n % 700, 20, 60, 60); busy(20); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+    setTimeout(() => { n = work = 0; const x = performance.now(); ch.port2.postMessage(0); setTimeout(() => { stop = true; const all = performance.now() - x; done({ rate: n / all * 1000, share: work / all }); }, 2000); }, 400);
+  }));
+  await busy.close();
+  ok(beside.rate > 27, `while the page prepares things in the background without a pause: still about thirty a second (${beside.rate.toFixed(1)})`);
+  ok(beside.share > 0.25, `and the preparing gets on (${(beside.share * 100).toFixed(0)}% of the time)`);
+  // An older browser, which knows nothing of tasks that go first.
+  const old = await open(browser, true, () => { Object.defineProperty(window, 'scheduler', { configurable: true, value: undefined }); }), plain = await pace(2, 1.5, old.p);
+  ok(plain.rate > 24 && plain.rate <= 32 && !old.errors.length, `an older browser: the same pace (${plain.rate.toFixed(1)})`); await old.close();
   const rules = await t.p.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), log = [];
     const a = requestAnimationFrame(() => log.push('a')), b = requestAnimationFrame(() => log.push('b')); cancelAnimationFrame(b); await wait(150);

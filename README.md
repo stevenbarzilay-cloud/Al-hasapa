@@ -104,12 +104,18 @@ device in the build environment); see "Check on the phone" below for exactly wha
 **2.3.1 (Wonderhop again: "there is sound now, but it stutters badly; the animation starts well, and after five minutes it is back at the
 old lag").**
 
-- **The picture.** A journey's first places are light and the heavy ones come later, which is what "after five minutes" most likely was:
-  on the way to the past and the future the site's scan lines go by another name than the one 2.3.0 put away, and with the shine over a
-  verdict, a question that never stands still and a clock, the box put the whole screen together in four passes, and about twice for every
-  picture drawn. Now those are away too, what hops or glitters does so once or not at all, and the browser is asked for a frame only when
-  a picture is due (`LeanCanvas.PACE`): one pass, once a picture. With every thread ten times slower than here, 2.3.0 against 2.3.1: 13
-  and 18 pictures a second in the age of steam, its heaviest place; 17 and 29 in the future.
+- **The picture.** The site leads from one journey to the next, first through light places and then through heavy ones, and that is what
+  "after five minutes" was: on the way to the past and the future its scan lines go by another name than the one 2.3.0 put away, and with
+  the shine over a verdict, a question that never stands still and a clock, the box put the whole screen together in four passes, and
+  about twice for every picture drawn. Now those are away too, what hops or glitters does so once or not at all, and the browser is asked
+  for a frame only when a picture is due (`LeanCanvas.PACE`): one pass, once a picture. Played from end to end in one page, in a browser
+  that draws through a graphics chip (Chromium over a software Vulkan driver): with 2.3.0 the chip had three times the first journey's
+  work for each picture from the third one on, and its process grew from 208 to 424 MB; with 2.3.1 the work stays about where it was, and
+  the process around 270 MB.
+- **A journey's first seconds.** As one starts the site prepares its world in the background without a pause, and our own steps between
+  two pictures waited behind that; now they go first (`scheduler.postTask`, where the browser has it), and the wait for the screen's next
+  beat counts as part of the rest after a picture. Five minutes of play with every thread ten times slower than here: 11.5 pictures a
+  second with 2.3.0, 15.1 with 2.3.1; on the way to the future 9 and 18.
 - **The sound comes from memory** (`SoundBank`). Every note there is built live out of up to a dozen parts, forty notes at once, planned 0.3
   seconds ahead by the same thread that draws the picture. But the same notes come back all the time: each is computed once, on the side and
   by the browser itself, and from then on played as one ready piece; and the music is planned a second and a half ahead. The rest is
