@@ -8,7 +8,7 @@ Single user, sideloaded, no Play Store. The product brief is in `docs/HANDOFF-PR
 prototype that is the source of truth for look, copy, catalog and scoring is in `couch-artifact/`
 (left untouched). The app's own copy of the hub is in `app/src/main/assets/hub/`.
 
-**Version 2.3.1.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
+**Version 2.4.0.** Everything in the brief is built: the hub (the prototype's UI, native state, import and export that
 merge), the isolated game player with persistent logins (NYT, Haaretz, and a separate LinkedIn login for each of us), the
 accounts screen, "who plays?" for head-to-head games, per-site TV display profiles, result capture (the game's own
 Share / Copy, a native result sheet, an Android share target), a once-per-evening Do Not Disturb nudge while casting,
@@ -136,6 +136,25 @@ old lag").**
 - *Not known from here:* what the box does when it is warm. If it still slows down after some minutes, the report's "by the minute" line
   tells whether the game got heavier or the box slower. In the deepest sea the site itself prepares each new piece of the way as it
   comes, which can hold the picture for a moment, the first time.
+
+**2.4 (the cushions on the TV's home: plain, square, and the chosen one the largest).**
+
+- **Plain.** No prints at the corners, no shine and no folds across the fabric: a colour, a little shade along the foot and a crease at
+  each tip. The colours are as they were, a different mix of our two colours for every game (`CushionColors`); a colour for each kind of
+  game was drafted and turned down.
+- **As good as square, and all of one size** (80 by 76 dp): nine and a part of a tenth show on a shelf, where it was five or six. On each the
+  symbol and the name have the same place (`CushionFit`): the name on one line or, cut where its lines come out most alike, on two, in
+  letters as large as there is room for, and the longest words up to 8% narrower rather than too small to read from the couch. (Cushions
+  that hugged their names, each a little larger or smaller, were drafted first: beside the chosen one a large one looked as large as it.)
+- **The one in focus comes forward** (`Forward`): it steps to the shelf's front edge and grows by more than a quarter, the ones after it
+  move aside, and nothing else on the shelf is ever that large. From one to the next the first shrinks by as much as the second grows,
+  however quickly the remote is pressed. With the paw out nothing is in focus, and none stands forward.
+- **What a press costs** is what it was. A press draws two cushions, once each, at the size they are about to have (so they are sharp where
+  they come to rest); on the way only finished pictures move and grow. Measured as before (`TvHomeZapTimingTest`), three times each in turns
+  on one machine: the app's own work is 8.7 to 11.2 ms (2.3.1: 9.6 to 11.0), and with every frame painted in software 64 to 71 ms (62 to 71).
+  How it moves on the box itself has not been seen from here.
+- **The points' cushion** (the TV's home, the cheer in a game, the phone's home) is of the same cut: in the first one's colour, with a border
+  in the second's.
 
 Results (`results/`):
 
@@ -480,8 +499,8 @@ want to play on, starting with Krillion and NYT:
   - *What it looks like.* Our logo at the top right; the two of us and our pieces at the top left, and under the names, from the same
     margin, the picture of us on the couch with the cat (both are the app's original files, `assets/hub/img`, read once at the size
     the screen needs: `HomeArt`). At the picture's side, what the button in focus is: a game's kind and site, its name in full, the
-    sentence about it; for the app's own buttons, what they are for. Every game is a cushion on a shelf: straight, one size, on one
-    line, at even gaps, also in focus. The fabric's folds and the prints at its corners (the circle, the stair, the zigzag) are the
+    sentence about it; for the app's own buttons, what they are for. (The cushions as they were until 2.4, which made them plain and
+    square, and the one in focus the largest:) every game is a cushion on a shelf: straight, one size, on one line, at even gaps, also in focus. The fabric's folds and the prints at its corners (the circle, the stair, the zigzag) are the
     ones on the cushions in our picture; in the middle a symbol for the kind of game (words, logic, quiz, film, music, places,
     sight: the same kind, the same symbol) and under it the game's name.
   - *The colours* come from the two colours we chose for our pieces: fabric, print and the wall behind the shelves. Which fabric and

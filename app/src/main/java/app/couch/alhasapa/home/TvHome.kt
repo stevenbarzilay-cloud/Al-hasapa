@@ -1,5 +1,8 @@
 package app.couch.alhasapa.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -48,8 +51,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -60,10 +67,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -84,8 +91,11 @@ import app.couch.alhasapa.ui.theme.Palette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -100,7 +110,7 @@ data class HomeCard(
     val played: Boolean,
     /** Which symbol the cushion wears. */
     val category: Category,
-    /** The cushion's fabric, print and colours: from the game's id and the two people's colours, so it is the same wherever it stands. */
+    /** The cushion's fabric and colours: from the game's id and the two people's colours, so it is the same wherever it stands. */
     val look: CushionLook,
     /** Its site (2.1.1: a site that gathers several games is a filter of its own over the shelves). */
     val site: String = "",
@@ -142,7 +152,7 @@ data class HomeModel(
             val favs = state.optJSONObject("favs")
             val last = HomeSearch.lastPlayed(state)
             val oldBefore = CouchState.dayKey(date.minusDays(HomeSearch.OLD_DAYS))
-            // The cushions are made here, once for a state: a press of the remote only moves the focus's thread from one to the next.
+            // The cushions' looks are made here, once for a state: a press of the remote only moves the focus from one to the next.
             fun card(g: app.couch.alhasapa.catalog.Game): HomeCard {
                 val category = Category.of(g.k, g.cat)
                 return HomeCard(
@@ -175,18 +185,22 @@ data class HomeModel(
 /** The margin at the sides: the logo, the names, the picture, the titles and the first cushion all start from it. */
 private val Side = 48.dp
 
-/** A cushion: the demo's box of 232 by 150, at the size at which five and a bit stand side by side on a TV. */
-/** (2.2: 86, a little smaller than the 90 it was, so the two rows of filters have room and the home still fits one screen.) */
-private val CushionHeight = 86.dp
-private val CushionWidth = CushionHeight * (CushionArt.W / CushionArt.H)
+/**
+ * How tall the cushion in focus stands (2.4). It comes forward on the shelf and grows; all the others are of one size (see [CushionFit]), so
+ * the one that is larger is the chosen one and nothing else.
+ */
+internal const val FORWARD = 97f
 
-/** The room around a cushion for the threads it wears in focus, and the space between two cushions. */
-private val Around = 5.dp
-private val Between = 18.dp
+/** How much larger than the others that is. */
+internal const val GROWN = FORWARD / CushionFit.H
 
-/** A shelf: a little air over the cushions, the cushions, and the plank they stand on. */
-private val ShelfTop = 3.dp
-private val ShelfHeight = ShelfTop + CushionHeight + Around * 2 + 5.dp
+/** The space between two cushions. */
+private val Between = 16.dp
+
+/** A shelf: the cushion in focus with its threads, and the plank. A cushion stands on the middle of the plank; in focus, on its front. */
+private val ShelfHeight = 106.dp
+private val StandsAt = 10.dp
+private val ComesForward = 6.dp
 
 private val LogoHeight = 38.dp
 /** (2.3: 77, as tall as the home still fits one screen with: the evening's points stand beside it, and a sentence may take two lines.) */
@@ -371,6 +385,8 @@ fun TvHome(
                 ok, Modifier.bringIntoViewRequester(sections[2]), gapAfter = HomeSearch.STATUSES.size,
             )
             val finding = filter.any
+            // With the paw out nothing is in focus: its next press is wherever it points, and no cushion stands forward.
+            val chosen = focusedId?.takeIf { tv.mode != app.couch.alhasapa.tv.InputMode.PAW }
             Column(Modifier.bringIntoViewRequester(sections[3])) {
                 ShelfTitle(
                     stringResource(R.string.home_tonight),
@@ -380,13 +396,13 @@ fun TvHome(
                     val none = if (finding) stringResource(if (more.isEmpty()) R.string.home_found_none else R.string.home_found_none_here) else stringResource(R.string.home_empty)
                     Text(none, fontSize = 18.sp, color = Palette.Ink2, modifier = Modifier.padding(horizontal = Side, vertical = 12.dp).testTag(FOUND_NONE_TAG))
                 } else {
-                    Shelf(tonight, tonightIds.indexOf(focusedId), onPlay)
+                    Shelf(tonight, tonightIds.indexOf(chosen), onPlay)
                 }
             }
             if (more.isNotEmpty()) {
                 Column(Modifier.bringIntoViewRequester(sections[4])) {
                     ShelfTitle(stringResource(R.string.home_more), null)
-                    Shelf(more, moreIds.indexOf(focusedId), onPlay)
+                    Shelf(more, moreIds.indexOf(chosen), onPlay)
                 }
             }
             Row(
@@ -539,7 +555,7 @@ fun warmHomeArt(context: android.content.Context) {
 /** A shelf's name at the right and, for the evening's shelf, the day and the count at the left. */
 @Composable
 private fun ShelfTitle(text: String, meta: String?) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 2.dp, bottom = 1.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.weight(1f))
         if (meta != null) Text(meta, fontSize = 15.sp, lineHeight = 24.sp, color = Palette.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -554,20 +570,54 @@ private fun ShelfTitle(text: String, meta: String?) {
 @Composable
 private fun Shelf(cards: List<HomeCard>, focusIndex: Int, onPlay: (String) -> Unit) {
     val state = rememberLazyListState()
+    val forward = remember { Forward() }
     LaunchedEffect(focusIndex) {
+        launch { forward.to(focusIndex) }
         if (focusIndex >= 0) state.animateScrollToItem(focusIndex)
     }
-    Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(ShelfHeight).drawBehind { plank() }) {
+    Box(Modifier.fillMaxWidth().padding(bottom = 2.dp).height(ShelfHeight).drawBehind { plank() }) {
         // No keys: when a played game moves to the end of the shelf, the row stays where it is and the next game takes its place.
         LazyRow(
             state = state,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = Side - Around, end = Side - Around, top = ShelfTop),
-            horizontalArrangement = Arrangement.spacedBy(Between - Around * 2),
+            modifier = Modifier.fillMaxSize(),
+            // At the row's end there is room for the last cushion when it grows.
+            contentPadding = PaddingValues(start = Side, end = Side + (CushionFit.W * (GROWN - 1f)).dp, bottom = StandsAt),
+            horizontalArrangement = Arrangement.spacedBy(Between),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            items(cards.size) { i -> Cushion(cards[i]) { onPlay(cards[i].id) } }
+            items(cards.size) { i -> Cushion(cards[i], { onPlay(cards[i].id) }) { forward.place(this, i) } }
         }
     }
+}
+
+/**
+ * Which cushion of a shelf has come forward (2.4). One number walks along the shelf after the focus: at rest it is the place of the
+ * cushion in focus, and on its way from one place to the next the first shrinks back by as much as the second grows, however quickly the
+ * remote is pressed. All of it is done to the finished pictures of the cushions (their size and place), so nothing is composed, laid out
+ * or drawn again on the way.
+ */
+private class Forward {
+    private val at = Animatable(0f)
+    private val on = Animatable(0f)
+
+    suspend fun to(index: Int) = coroutineScope {
+        if (index < 0) { on.animateTo(0f, PACE); return@coroutineScope }
+        if (on.value == 0f) at.snapTo(index.toFloat()) else launch { at.animateTo(index.toFloat(), PACE) }
+        on.animateTo(1f, PACE)
+    }
+
+    /** Puts the cushion [i] where it is now: grown from its foot and its right edge, and aside for the ones before it that have grown. */
+    fun place(layer: GraphicsLayerScope, i: Int) = with(layer) {
+        val mine = on.value * (1f - abs(i - at.value)).coerceAtLeast(0f)     // how far forward it is: 0 at its place, 1 in focus
+        val before = on.value * (i - at.value).coerceIn(0f, 1f)              // and the ones before it, together
+        transformOrigin = TransformOrigin(1f, 1f)
+        scaleX = 1f + (GROWN - 1f) * mine; scaleY = scaleX
+        translationY = (ComesForward.toPx() * mine).roundToInt().toFloat()
+        // (The home is right to left: the next ones are at the left.)
+        translationX = -((CushionFit.W * (GROWN - 1f)).dp.toPx() * before).roundToInt().toFloat()
+    }
+
+    private companion object { val PACE = spring<Float>(stiffness = Spring.StiffnessMedium) }
 }
 
 private val PlankTop = Color(0xFFBC8F74)
@@ -590,66 +640,65 @@ private fun DrawScope.plank() {
 }
 
 /**
- * A game, as a cushion: the same button it always was (the same id for the remote, the same press), with the drawing inside it.
- * Straight, the same size as every other, also in focus: the focus is the thread around its edge.
+ * A game, as a cushion: the same button it always was (the same id for the remote, the same press), with the drawing inside it. Its place
+ * on the shelf is that of the cushion at rest; [place] puts it where it is now (see [Forward]).
  *
- * The cushion is drawn once into a picture of its own, which the box then only has to move while the shelf moves. The focus's thread
- * is not part of that picture: it is drawn under it (the focus is looked at while drawing, so nothing is composed again), and moving
- * the focus costs three lines around two cushions, whatever is on them.
+ * The cushion is drawn once into a picture of its own, which the box then only has to move while the shelf moves. That picture is drawn
+ * as large as the cushion is about to be, in focus or out of it, so it is sharp where it comes to rest: a press of the remote draws two
+ * cushions, once each, and everything on the way is their pictures growing and shrinking.
  */
 @Composable
-private fun Cushion(card: HomeCard, onClick: () -> Unit) {
+private fun Cushion(card: HomeCard, onClick: () -> Unit, place: GraphicsLayerScope.() -> Unit) {
     val tv = LocalTv.current
     val id = cardId(card.id)
     val played = stringResource(R.string.home_played)
     val fav = stringResource(R.string.home_fav)
-    // A long name gets two lines of smaller letters; the whole of it is in the description for a screen reader, and at the top of
-    // the home while the cushion is in focus.
-    val long = card.title.length > 14
+    val fit = remember(card.title) { CushionFit.of(card.title) }
+    val shape = remember(card.look.sewn) { CushionShape(CushionFit.W, CushionFit.H, card.look.sewn) }
+    fun size() = if (tv?.isFocused(id) == true) GROWN else 1f
     Box(
         Modifier
-            .size(CushionWidth + Around * 2, CushionHeight + Around * 2)
-            .drawBehind {
-                if (tv?.isFocused(id) == true) {
-                    val around = Around.toPx()
-                    with(CushionArt) { threads(card.look.outline, Offset(around, around), CushionWidth.toPx() / CushionArt.W) }
-                }
-            }
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .size(CushionFit.W.dp, CushionFit.H.dp)
+            .graphicsLayer { place() }
             .tvTarget(id, card.title, bring = false, paint = false, onClick = onClick)       // the shelf moves to the cushion itself (see Shelf)
-            .drawBehind {
-                val around = Around.toPx()
-                with(CushionArt) { cushion(card.look, card.category, card.played, Offset(around, around), CushionWidth.toPx() / CushionArt.W) }
-                // One of our favourites (2.2, marked in a game's settings on the phone): a small heart beside the symbol.
-                if (card.fav) heart(Offset(around + CushionWidth.toPx() * 0.72f, around + CushionHeight.toPx() * 0.33f), CushionHeight.toPx() * 0.12f)
-            }
-            // What a screen reader is told: the whole name (the cushion may have room for part of it), the kind of game (which the
+            // What a screen reader is told: the whole name (a long one may be cut on the cushion), the kind of game (which the
             // cushion says with a symbol only), and that it was played. The drawing itself says nothing: it is decoration.
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = card.title + ", " + card.kind + (if (card.fav) ", $fav" else "") + if (card.played) ", $played" else ""
+            }
+            // The picture: room for the cushion in focus and its threads, over the cushion's place, foot on foot and right edge on right edge.
+            .layout { picture, _ ->
+                val around = Around.roundToPx()
+                val w = (CushionFit.W * GROWN).dp.roundToPx() + 2 * around; val h = FORWARD.dp.roundToPx() + 2 * around
+                val p = picture.measure(Constraints.fixed(w, h))
+                val restW = CushionFit.W.dp.roundToPx(); val restH = CushionFit.H.dp.roundToPx()
+                layout(restW, restH) { p.place(restW + around - w, restH + around - h) }
+            }
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                transformOrigin = TransformOrigin(1f - Around.roundToPx() / size.width, 1f - Around.roundToPx() / size.height)
+                scaleX = 1f / size(); scaleY = 1f / size()
+            }
+            .drawBehind {
+                val large = size()
+                val unit = density * large
+                val around = Around.roundToPx()
+                withTransform({
+                    translate(size.width - around - CushionFit.W * unit, size.height - around - CushionFit.H * unit)
+                    scale(unit, unit, pivot = Offset.Zero)
+                }) {
+                    with(CushionArt) {
+                        if (large > 1f) threads(shape, large)
+                        cushion(shape, card.look, fit, card.category, card.played, card.fav)
+                    }
+                }
             },
-    ) {
-        Text(
-            card.title, color = card.look.type, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
-            fontSize = if (long) 12.5.sp else 15.5.sp, lineHeight = if (long) 14.5.sp else 18.sp, letterSpacing = (-0.035).em,
-            textAlign = TextAlign.Center, maxLines = if (long) 2 else 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = Around + CushionHeight * 0.56f).width(CushionWidth * 0.84f),
-        )
-    }
+    )
 }
 
-/** A heart, drawn (never a missing letter): red, with a cream edge so it shows on any cushion. */
-private fun DrawScope.heart(c: Offset, s: Float) {
-    val p = androidx.compose.ui.graphics.Path().apply {
-        moveTo(c.x, c.y + s * 0.85f)
-        cubicTo(c.x - s * 1.6f, c.y - s * 0.1f, c.x - s * 0.75f, c.y - s * 1.3f, c.x, c.y - s * 0.45f)
-        cubicTo(c.x + s * 0.75f, c.y - s * 1.3f, c.x + s * 1.6f, c.y - s * 0.1f, c.x, c.y + s * 0.85f)
-        close()
-    }
-    drawPath(p, Palette.Cream, style = androidx.compose.ui.graphics.drawscope.Stroke(width = s * 0.45f))
-    drawPath(p, Palette.Red)
-}
+/** The room around a cushion for the threads it wears in focus. */
+private val Around = 5.dp
 
 /** The search's bar at the top (2.2): what was typed, or how to type; a press of OK on it says how. */
 @Composable

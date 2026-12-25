@@ -44,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * How the TV's home is laid out (1.9.5), measured on a TV-sized screen: the logo at the top right, the two of us at the top left with
- * the picture under the names from the same margin, the cushions straight in a row on a common line at even gaps (in focus too), and
+ * the picture under the names from the same margin, the cushions in a row on a common line at even gaps, the one in focus the largest, and
  * everything the home had before still on it. And what the brief asked to be tried with the remote on the new look: quick presses,
  * a shorter shelf, the buttons at the foot, one of us changing colour.
  */
@@ -93,7 +93,13 @@ class TvHomeLookTest {
 
     /** What a screen reader is told about a cushion: the whole name, the kind of game, and that it was played. */
     private fun spoken(card: HomeCard) = card.title + ", " + card.kind + if (card.played) ", שיחקנו הערב" else ""
-    private fun whole(r: Rect) = r.left >= 0f && r.right <= 1920f && abs(r.width - WIDTH) < 1f
+
+    /** How large a game's cushion is on a TV, in pixels: the one size of all of them, and larger when it is the one in focus. */
+    private fun sizeOf(card: HomeCard): Pair<Float, Float> = (if (focusedGame() == card.id) GROWN else 1f).let { CushionFit.W * it * 2 to CushionFit.H * it * 2 }
+
+    /** Whether all of a game's cushion is on the screen (what is beyond its edge is not in what the screen says of it). */
+    private fun whole(card: HomeCard, r: Rect? = cushion(card)): Boolean =
+        r != null && r.left >= 0f && r.right <= 1920f && sizeOf(card).let { (w, h) -> abs(r.width - w) < 2.5f && abs(r.height - h) < 2.5f }
 
     @Test
     fun theLogoIsAtTheTopRightAndThePictureUnderTheNamesFromTheSameMargin() {
@@ -122,34 +128,67 @@ class TvHomeLookTest {
     }
 
     @Test
-    fun theCushionsStandStraightOnOneLineTheSameSizeAtEvenGapsAlsoInFocus() {
+    fun theCushionsStandOnOneLineAtEvenGapsAndTheOneInFocusComesForwardAsTheLargest() {
         show()
         val shelf = model().tonight
-        // At least five whole cushions on a TV, and the next one peeking in to say there is more.
-        fun shown() = shelf.mapNotNull { card -> cushion(card)?.let { card to it } }
-        val first = shown()
-        val wholes = first.filter { whole(it.second) }
-        assertTrue("five whole cushions: ${wholes.size}", wholes.size >= 5)
-        assertTrue("and part of another", first.size > wholes.size)
-        fun straight(rows: List<Pair<HomeCard, Rect>>) {
-            val r = rows.map { it.second }
-            assertTrue("one size: ${r.map { it.size }}", r.all { abs(it.width - r[0].width) < 1f && abs(it.height - r[0].height) < 1f })
-            assertTrue("one line: ${r.map { it.top }}", r.all { abs(it.top - r[0].top) < 1f })
-            val gaps = r.zipWithNext { a, b -> a.left - b.right }             // right to left: the next one is to the left
-            assertTrue("even gaps: $gaps", gaps.all { abs(it - gaps[0]) < 1f } && gaps[0] > 0f)
+        val rest = model().more
+        fun shown(cards: List<HomeCard>) = cards.mapNotNull { card -> cushion(card)?.let { card to it } }
+        /** What is whole of a shelf is as it should be: [chosen] is the place of the one in focus, or none of them is. */
+        fun asItShould(cards: List<HomeCard>, chosen: String?) {
+            val all = shown(cards)
+            val wholes = all.filter { (card, r) -> whole(card, r) }
+            assertTrue("whole cushions: ${wholes.size}", wholes.size >= 7)
+            // Right to left, the same space between every two of them, also beside the one in focus: they move aside for it.
+            val gaps = wholes.zipWithNext { a, b -> a.second.left - b.second.right }
+            assertTrue("even gaps: $gaps", gaps.all { abs(it - 32f) <= 3f })
+            val others = wholes.filter { it.first.id != chosen }.map { it.second }
+            assertTrue("on one line: ${others.map { it.bottom }}", others.all { abs(it.bottom - others[0].bottom) < 1f })
+            for (r in others) assertTrue("all of one size: ${r.size}", abs(r.width - CushionFit.W * 2) <= 1f && abs(r.height - CushionFit.H * 2) <= 1f)
+            val one = wholes.firstOrNull { it.first.id == chosen }?.second
+            if (chosen == null) return
+            assertNotNull(one)
+            // The one in focus: the only one that is larger, and by a good quarter, both ways; its foot is nearer.
+            assertEquals(FORWARD * 2, one!!.height, 1.5f)
+            assertTrue("larger than any other: ${one.size} of ${others.map { it.size }}", others.all { one.height > it.height * 1.25f && one.width > it.width * 1.25f })
+            assertEquals("a step forward on the shelf", 12f, one.bottom - others[0].bottom, 1.5f)
         }
-        straight(wholes)
-        assertEquals("the demo's cushion: 232 to 150", 232f / 150f, (wholes[0].second.width - 20f) / (wholes[0].second.height - 20f), 0.01f)
-        // The one in focus is the first, and it is exactly like the others; so is the next one when the focus moves on.
         assertEquals(shelf[0].id, focusedGame())
-        left(); left()
-        assertEquals(shelf[2].id, focusedGame())
-        straight(shown().filter { whole(it.second) })
-        // The second shelf is the same, under the first.
-        val more = model().more.mapNotNull { card -> cushion(card)?.let { card to it } }.filter { whole(it.second) }
-        assertTrue(more.size >= 5); straight(more)
-        assertTrue(more[0].second.top > wholes[0].second.bottom)
-        assertEquals("the same cushions on both shelves", wholes[0].second.size, more[0].second.size)
+        asItShould(shelf, shelf[0].id); asItShould(rest, null)
+        // Part of another one at the left of each shelf, to say there is more.
+        for (cards in listOf(shelf, rest)) assertTrue(shown(cards).last().let { (card, r) -> !whole(card, r) && r.left == 0f })
+        val first = cushion(shelf[0])!!
+        // Along the shelf, long names and short ones: each in its turn is the large one, and the one left behind is as the others again.
+        for (i in 1..5) { left(); assertEquals(shelf[i].id, focusedGame()); asItShould(shelf, shelf[i].id) }
+        repeat(5) { right() }
+        assertEquals("back as it was", first, cushion(shelf[0]))
+        // Down to the other shelf: the one that was in focus goes back among the others, and one there comes forward.
+        val evening = shown(shelf).first { it.first.id == shelf[1].id }.second
+        down()
+        assertEquals(rest[0].id, focusedGame())
+        asItShould(shelf, null); asItShould(rest, rest[0].id)
+        assertTrue("the ones after it are back in their places", cushion(shelf[1])!!.right > evening.right)
+        assertTrue("under the first shelf", cushion(rest[0])!!.top > cushion(shelf[0])!!.bottom)
+        // With the paw out nothing is in focus, and no cushion is larger than another.
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        rule.runOnIdle { c.togglePaw() }; rule.waitForIdle()
+        assertTrue(shown(shelf).none { it.second.height > CushionFit.H * 2 + 1f })
+        rule.runOnIdle { c.togglePaw() }; rule.waitForIdle()
+        asItShould(shelf, shelf[0].id)
+    }
+
+    @Test
+    fun theLastCushionOfAShelfHasRoomToGrow() {
+        show()
+        val shelf = model().tonight
+        repeat(shelf.size + 2) { left() }                       // (it stops at the shelf's end)
+        assertEquals(shelf.last().id, focusedGame())
+        val last = cushion(shelf.last())!!
+        assertTrue("whole: $last", whole(shelf.last()))
+        assertTrue("within the margin at the left: $last", last.left >= 96f - 1f)
+        // And the one before it, when it is the one in focus: the last one moves aside, and is still whole.
+        right()
+        assertTrue(whole(shelf[shelf.size - 2]) && whole(shelf.last()))
+        assertTrue("${cushion(shelf.last())}", cushion(shelf.last())!!.left >= 90f)
     }
 
     @Test
@@ -358,7 +397,7 @@ class TvHomeLookTest {
         rule.runOnIdle { repeat(12) { c.handleKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)); c.handleKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT)) } }
         rule.waitForIdle()
         assertEquals("every press counted", shelf[12], focusedGame())
-        fun shownWhole(id: String) = cushion((model().tonight + model().more).first { it.id == id })?.let(::whole) == true
+        fun shownWhole(id: String) = whole((model().tonight + model().more).first { it.id == id })
         assertTrue("and the cushion in focus is on the screen, whole", shownWhole(shelf[12]))
         rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals(model().tonight[12].title)
         // Down to the short shelf: its first game (there is no thirteenth there); to its end and no further; then the buttons.
@@ -397,7 +436,7 @@ class TvHomeLookTest {
             rule.runOnIdle { held(20 + i); held(40 + i); held(60 + i) }
             rule.waitForIdle()
             assertEquals("step $i", shelf[i].id, focusedGame())
-            assertTrue("step $i", cushion(shelf[i])?.let(::whole) == true)
+            assertTrue("step $i", whole(shelf[i]))
         }
         rule.runOnIdle { c.handleKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT)) }
         rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals(shelf[10].title)
@@ -414,14 +453,10 @@ class TvHomeLookTest {
         val after = model().tonight.associate { it.id to it.look.base }
         assertNotEquals(before, after)
         assertEquals(at, focusedGame())
-        assertTrue(cushion(model().tonight.first { it.id == at })?.let(::whole) == true)
+        assertTrue(whole(model().tonight.first { it.id == at }))
         rule.onNodeWithTag(DETAIL_TITLE).assertTextEquals(model().tonight.first { it.id == at }.title)
         left()
         assertEquals(model().tonight[8].id, focusedGame())
     }
 
-    private companion object {
-        /** A cushion's button on a TV, in pixels: the cushion (86 dp tall since 2.2, 232 to 150) and the room for its threads around it. */
-        const val WIDTH = (86f * 232f / 150f + 10f) * 2f
-    }
 }

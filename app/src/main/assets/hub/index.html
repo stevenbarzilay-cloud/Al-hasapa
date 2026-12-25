@@ -235,7 +235,7 @@ img{max-width:100%;height:auto;display:block}
 .duo{display:flex;align-items:center;justify-content:center;padding-top:6px}
 .duo .ill-couple{flex:0 1 330px;min-width:0;margin:0}
 .cpts{position:relative;z-index:1;flex:0 0 clamp(136px,37%,172px);margin-inline-end:-10px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;border-radius:16px}
-.cpts .cush{display:block;width:100%;height:auto;overflow:visible;transform:rotate(-3deg);transition:transform .12s var(--press)}
+.cpts .cush{display:block;width:auto;height:clamp(96px,27vw,112px);max-width:100%;overflow:visible;transform:rotate(-3deg);transition:transform .12s var(--press)}
 .cpts:active .cush{transform:rotate(-3deg) scale(.96)}
 .cpts .cush text{font-family:var(--font);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .cpts .lbl{margin-top:4px;font-weight:600;font-size:.88em;line-height:1.25;color:var(--ink-2)}
@@ -913,20 +913,19 @@ function renderMast(){
 }
 
 /* ================= home ================= */
-/* The points' cushion (2.3): the shape, the folds and the corner prints of the cushions on the TV's shelves (see Cushion.kt), in the two of
-   us's colours. The number is drawn on it, as large as it lets it be; a crown on its corner when the evening is our best. */
-const CUSH_EDGE="M12 11C15 7 26 12 39 14Q65 4 107 7Q162 3 193 13C207 11 218 6 221 10Q222 18 217 28Q230 73 217 112Q218 123 222 133Q223 140 211 137L193 133Q154 145 114 141Q64 145 36 134L17 139Q8 141 10 132L15 115Q2 72 14 33Q12 21 12 11Z";
+/* The points' cushion (2.3; plain and nearly square since 2.4): the shape of the cushions on the TV's shelves (CushionShape in Cushion.kt), its
+   fabric in the first one's colour and its border in the second's. The number is drawn on it, as large as it lets it be, and the cushion is as
+   wide as the number asks for; a crown on its corner when the evening is our best. */
+const cushEdge=(w,h)=>`M2 5.4Q1.4 1.4 5.4 2C${w*.28} 3.8 ${w*.72} 3.8 ${w-5.4} 2Q${w-1.4} 1.4 ${w-2} 5.4C${w-5} ${h*.28} ${w-5} ${h*.72} ${w-2} ${h-5.4}Q${w-1.4} ${h-1.4} ${w-5.4} ${h-2}C${w*.72} ${h-5} ${w*.28} ${h-5} 5.4 ${h-2}Q1.4 ${h-1.4} 2 ${h-5.4}C3.8 ${h*.72} 3.8 ${h*.28} 2 5.4Z`;
 const CROWN='<path d="M5 25 2.5 8 11 14.5 18 3l7 11.5L33.5 8 31 25q-13 3.5-26 0Z" fill="#E6B53A" stroke="#30232D" stroke-width="2.4" stroke-linejoin="round"/><circle cx="18" cy="18.5" r="2" fill="#30232D"/>';
 function pointsCushion(n,crowned){
-  const size=n<100?104:n<1000?84:64;
-  return `<svg class="cush" viewBox="0 0 232 150" aria-hidden="true"><clipPath id="cushEdge"><path d="${CUSH_EDGE}"/></clipPath>
-    <path d="${CUSH_EDGE}" fill="var(--red)"/>
-    <g clip-path="url(#cushEdge)"><path d="M0 0h67L30 43Z" fill="var(--pink)"/><circle cx="203" cy="28" r="16" fill="#F2EBDD"/>
-      <path d="M15 122h11v-12h11V98h11" fill="none" stroke="#30232D" stroke-width="7"/><path d="M183 152q8-30 45-40l5 14q-23 3-29 26Z" fill="var(--pink)"/>
-      <path d="M5 82Q11 111 30 127Q52 140 112 136Q158 139 195 126Q211 120 224 101L230 153H0Z" fill="#432035" opacity=".16"/><path d="M21 21Q57 5 107 9Q63 10 42 19Q33 22 26 29Z" fill="#FFF5DF" opacity=".34"/></g>
-    <g fill="none" stroke="#402B37" stroke-linecap="round" stroke-linejoin="round"><path d="${CUSH_EDGE}" stroke-width="3.6"/><path d="M14 13q7 6 12 14m190-14q-6 6-8 13M13 135q10-8 12-15m192 14q-9-8-11-15" stroke-width="2.4"/></g>
-    <text x="116" y="${75+size*.35}" text-anchor="middle" font-size="${size}" fill="#FFF9EC">${n}</text>
-    ${crowned?`<g transform="translate(170 -30) rotate(16) scale(1.75)"><g class="crown">${CROWN}</g></g>`:""}</svg>`;
+  const h=88, size=h*(n<10?.74:n<100?.66:n<1000?.54:.42), w=Math.round(Math.max(h,String(n).length*size*.6+h*.3));
+  return `<svg class="cush" viewBox="0 0 ${w} ${h}" aria-hidden="true"><clipPath id="cushEdge"><path d="${cushEdge(w,h)}"/></clipPath>
+    <path d="${cushEdge(w,h)}" fill="var(--pink)"/><path d="${cushEdge(w-8,h-8)}" transform="translate(4 4)" fill="var(--red)"/>
+    <path clip-path="url(#cushEdge)" d="M0 ${h*.72}Q${w*.05} ${h*.89} ${w*.26} ${h*.915}T${w*.52} ${h*.935}T${w*.8} ${h*.9}Q${w*.94} ${h*.85} ${w} ${h*.5}V${h}H0Z" fill="#432035" opacity=".13"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${cushEdge(w,h)}" stroke="#402B37" stroke-width="1.6"/><path d="M6.6 6.8Q10.4 8.8 13 12.2M${w-6.6} 6.8Q${w-10.4} 8.8 ${w-13} 12.2M6.6 ${h-6.8}Q10.4 ${h-8.8} 13 ${h-12.2}M${w-6.6} ${h-6.8}Q${w-10.4} ${h-8.8} ${w-13} ${h-12.2}" stroke="#2E1E2C" stroke-opacity=".32" stroke-width="1.1"/></g>
+    <text x="${w/2}" y="${h/2+size*.35}" text-anchor="middle" font-size="${size}" fill="#FFF9EC">${n}</text>
+    ${crowned?`<g transform="translate(${w-h*.25} ${-h*.17}) rotate(14) scale(${h*.33/36})"><g class="crown">${CROWN}</g></g>`:""}</svg>`;
 }
 /* Added to a message when what it is about broke the record ([was]: how the evening stood before it). */
 const recordSaid=was=>{const s=standing(TODAY()); return s.kind==="record"&&was!=="record"?`שיא חדש לערב: ${s.pts}!`:""};

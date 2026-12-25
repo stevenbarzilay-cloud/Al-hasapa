@@ -69,15 +69,16 @@ private val NumberColor = Color(0xFFFFF9EC)
 /** How the points' cushion leans: the games' cushions stand straight on their shelves, this one lies by the couch and is no button. */
 private const val LEAN = -3f
 
-/** Where the crown sits on the home, in the cushion's units: on its corner, and no higher than the line over the row. */
-private const val CROWN_LOW = -6f
+/** Where the crown sits on the home, in heights of the cushion: on its corner, and no higher than the line over the row. */
+private const val CROWN_LOW = -.05f
 
 /** And where there is room above the cushion (as on the phone). */
-internal const val CROWN_HIGH = -30f
+internal const val CROWN_HIGH = -.17f
 
 /**
- * The points on their cushion: the number as large as the cushion lets it be (measured in the cushion's own units, so larger writing on
- * the TV does not push it over the edge). [crowned]: the record was broken; [crownAt] brings the crown down from above, 0 to 1.
+ * The points on their cushion: the number as large as the cushion lets it be, and the cushion, as those of the games, as wide as the number
+ * asks for (measured against the cushion's height, so larger writing on the TV does not push it over the edge). [crowned]: the record was
+ * broken; [crownAt] brings the crown down from above, 0 to 1.
  *
  * Like the cushions on the shelves it is drawn once into a picture of its own: on the TV's home the words beside it change with every
  * press of the remote, and the box would otherwise paint all of it again each time. That picture reaches further than the cushion's
@@ -88,36 +89,36 @@ internal fun PointsCushion(
     points: Int, crowned: Boolean, height: Dp, modifier: Modifier = Modifier,
     crownTop: Float = CROWN_LOW, crownAt: () -> Float = { 1f },
 ) {
-    // The colours of the first and the second of us (they follow the pieces): the fabric and its print, as the couch's own cushions.
-    val look = CushionLook(
-        base = Palette.Red, bright = Palette.Cream, accent = Palette.Pink, detail = Palette.Ink, type = NumberColor,
-        outline = 0, print = CushionArt.POINTS_PRINT, flip = false,
-    )
+    // The colours of the two of us (they follow the pieces): the fabric in the first's, its border in the second's.
+    val base = Palette.Red; val trim = Palette.Pink
     val density = LocalDensity.current
-    val unit = with(density) { height.toPx() } / CushionArt.H
-    val tall = if (points < 100) 104f else if (points < 1000) 84f else 64f
+    val tall = if (points < 10) .74f else if (points < 100) .66f else if (points < 1000) .54f else .42f
     val measurer = rememberTextMeasurer()
-    val number = remember(points, tall, unit, density, measurer) {
+    val number = remember(points, height, density, measurer) {
         val style = TextStyle(
             color = NumberColor, fontFamily = PlexSansHebrew, fontWeight = FontWeight.Bold,
-            fontSize = with(density) { (tall * unit).toSp() }, letterSpacing = (-0.03).em,
+            fontSize = with(density) { (height * tall).toSp() }, letterSpacing = (-0.03).em,
         )
         measurer.measure(points.toString(), style, softWrap = false, maxLines = 1)
     }
-    val width = height * (CushionArt.W / CushionArt.H)
+    val width = maxOf(height, with(density) { number.size.width.toDp() } + height * .3f)
+    val shape = remember(width, height) { CushionShape(width.value, height.value) }
     Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
         Canvas(Modifier.requiredSize(width + height, height * 2).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-            inset(height.toPx() / 2) {
+            val h = height.toPx()
+            inset(h / 2) {
                 rotate(LEAN) {
-                    with(CushionArt) { fabric(look, Offset.Zero, unit) }
+                    withTransform({ scale(this@Canvas.density, this@Canvas.density, pivot = Offset.Zero) }) {
+                        with(CushionArt) { fabric(shape, base, CushionColors.crease(base), trim) }
+                    }
                     // In the middle by the digits themselves: they stand on the baseline, some 0.7 of the letter's size tall.
-                    drawText(number, topLeft = Offset(CushionArt.W / 2 * unit - number.size.width / 2f, (CushionArt.H / 2 + tall * 0.35f) * unit - number.firstBaseline))
+                    drawText(number, topLeft = Offset((size.width - number.size.width) / 2f, h / 2 + tall * h * 0.35f - number.firstBaseline))
                     if (crowned) {
                         val at = crownAt()
                         withTransform({
-                            translate(178f * unit, (crownTop - (1f - at) * 40f) * unit)
+                            translate(size.width - .25f * h, (crownTop - (1f - at) * .27f) * h)
                             rotate(14f - (1f - at) * 24f, pivot = Offset.Zero)
-                        }) { with(CushionArt) { crown(Offset.Zero, unit * 1.5f, alpha = (at * 2f).coerceIn(0f, 1f)) } }
+                        }) { with(CushionArt) { crown(Offset.Zero, .33f * h / CushionArt.CROWN_W, alpha = (at * 2f).coerceIn(0f, 1f)) } }
                     }
                 }
             }

@@ -80,7 +80,7 @@ server.listen(0, '127.0.0.1', async () => {
     const digits = document.querySelector('.cpts text').getBoundingClientRect();
     return { tag: box('.cpts'), cush: box('.cpts .cush'), ill: box('.duo .ill-couple'), digits: { h: digits.height, l: digits.left, r: digits.right }, count: parseFloat(getComputedStyle(document.querySelector('.count b')).fontSize),
       text: document.querySelector('.cpts text').textContent, words: document.querySelector('.cpts').innerText.replace(/\s+/g, ' ').trim(), said: document.querySelector('.cpts').getAttribute('aria-label'),
-      crown: !!document.querySelector('.cpts .crown'), stamp: (document.querySelector('.cpts .stamp') || {}).textContent || '', fill: getComputedStyle(document.querySelector('.cpts .cush > path')).fill, w: innerWidth, sw: document.documentElement.scrollWidth };
+      crown: !!document.querySelector('.cpts .crown'), stamp: (document.querySelector('.cpts .stamp') || {}).textContent || '', fill: getComputedStyle(document.querySelectorAll('.cpts .cush > path')[1]).fill, trim: getComputedStyle(document.querySelector('.cpts .cush > path')).fill, w: innerWidth, sw: document.documentElement.scrollWidth };
   });
   const HISTORY = { [dayAgo(1)]: evening(36), [dayAgo(3)]: evening(58), [dayAgo(9)]: evening(24) };
   for (const size of [{ width: 360, height: 760 }, { width: 411, height: 914 }, { width: 914, height: 411 }, { width: 1280, height: 800 }]) {
@@ -88,7 +88,8 @@ server.listen(0, '127.0.0.1', async () => {
     ok(m.text === '35' && m.words.includes('עוד 24 לשיא חדש') && m.words.includes('58'), at + 'the points, and how far the record is: ' + m.words);
     ok(m.tag.t < m.ill.b && m.tag.b > m.ill.t && m.tag.l > m.ill.l, at + 'in the illustration\'s row, at its right');
     ok(m.tag.l >= m.ill.r - 24 && m.cush.r <= m.w + 1 && m.ill.l >= -1 && m.sw <= m.w, at + 'whole, and not over the two of us');
-    ok(m.digits.h >= 1.4 * m.count && m.cush.w >= 120, at + `the largest number there (${m.digits.h.toFixed(0)} px a line, the games' count ${m.count.toFixed(0)} px)`);
+    ok(m.digits.h >= 1.4 * m.count && m.cush.h >= 90, at + `the largest number there (${m.digits.h.toFixed(0)} px a line, the games' count ${m.count.toFixed(0)} px)`);
+    ok(m.cush.w / m.cush.h > .95 && m.cush.w / m.cush.h < 1.25, at + `nearly square, as the cushions on the TV's shelves (${m.cush.w.toFixed(0)} by ${m.cush.h.toFixed(0)})`);
     ok(m.digits.l > m.cush.l + 8 && m.digits.r < m.cush.r - 8, at + 'inside its cushion');
     ok(!m.crown && !m.stamp, at + 'no crown and no stamp before the record is broken');
     ok(errs.length === 0, at + 'no JavaScript errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
@@ -138,7 +139,7 @@ server.listen(0, '127.0.0.1', async () => {
   }
   {
     const { page, ctx } = await open({ ...HISTORY, [dayAgo(0)]: evening(35) }, undefined, { pieces: { a: { shape: 'star', color: 'teal' }, b: { shape: 'heart', color: 'mustard' } } }); const m = await look(page);
-    ok(m.fill === 'rgb(56, 135, 142)', 'the cushion is in the first one\'s colour (teal): ' + m.fill);
+    ok(m.fill === 'rgb(56, 135, 142)' && m.trim === 'rgb(230, 181, 58)', `the cushion is in the first one's colour (teal), with a border in the second's (mustard): ${m.fill}, ${m.trim}`);
     await ctx.close();
   }
   {
